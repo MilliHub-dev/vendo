@@ -43,6 +43,11 @@ export interface ApiClient {
   updateProfile(details: ProfileDetails): Promise<User>;
   /** Ends the session on the server and forgets the saved sign-in. */
   signOut(): Promise<void>;
+  /**
+   * Deactivates the account and files a deletion request. `code` is a fresh code from
+   * requestCode(the user's email). The server refuses while orders, refunds or wallet money are outstanding.
+   */
+  deleteAccount(code: string, reason?: string): Promise<void>;
 
   /** Cities Vendo delivers in. Vendors, fares and the service area depend on the chosen one. */
   listCities(): Promise<City[]>;

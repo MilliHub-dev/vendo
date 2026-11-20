@@ -9,9 +9,11 @@ import { CityPicker } from '@/components/CityPicker';
 import { PromoCarousel } from '@/components/PromoCarousel';
 import { ItemTile, VendorTile } from '@/components/Tiles';
 import { IconButton, Screen, SectionHeader, Text } from '@/components/ui';
+import { useRequireAccount } from '@/lib/require-account';
 import { needsChoice, useAddToCart } from '@/lib/use-add-to-cart';
 import { useAddresses } from '@/store/addresses';
 import { useCity } from '@/store/city';
+import { useIsSignedIn } from '@/store/session';
 import { radius, shadows, spacing, useTheme } from '@/theme';
 
 const categories: { value: VendorCategory | undefined; label: string; emoji: string }[] = [
@@ -33,9 +35,12 @@ export default function HomeScreen() {
   const addToCart = useAddToCart();
   const home = useAddresses((s) => s.addresses[0]);
   const loadAddresses = useAddresses((s) => s.load);
+  const signedIn = useIsSignedIn();
+  const requireAccount = useRequireAccount();
   useEffect(() => {
+    if (!signedIn) return; // guests have no saved addresses
     void loadAddresses().catch(() => {}); // the saved copy on the device is shown until this succeeds
-  }, [loadAddresses]);
+  }, [loadAddresses, signedIn]);
   const city = useCity((s) => s.city);
   const [choosingCity, setChoosingCity] = useState(false);
   // nothing can be listed until the city is known
@@ -46,7 +51,7 @@ export default function HomeScreen() {
     <Screen safeTop bleed contentStyle={{ gap: spacing.xl }}>
       <View style={styles.pad}>
         <View style={styles.header}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Delivery address" onPress={() => router.push('/addresses')} style={{ flex: 1 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Delivery address" onPress={() => requireAccount('Save your delivery address to your account.', () => router.push('/addresses'))} style={{ flex: 1 }}>
             <Text variant="caption" color="subtle">
               Deliver to
             </Text>
@@ -66,7 +71,7 @@ export default function HomeScreen() {
               <ChevronDown size={14} color={colors.heading} />
             </Pressable>
           ) : null}
-          <IconButton icon={Bell} label="Notifications" onPress={() => router.push('/notifications')} />
+          <IconButton icon={Bell} label="Notifications" onPress={() => requireAccount('Notifications are tied to your account.', () => router.push('/notifications'))} />
         </View>
 
         <Text variant="title">Hi {me.data?.name.split(' ')[0] ?? 'there'} 👋</Text>

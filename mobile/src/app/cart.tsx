@@ -6,6 +6,7 @@ import { PromoCode } from '@/components/PromoCode';
 import { Button, EmptyState, Screen, Stepper, Text, Thumb } from '@/components/ui';
 import { cartCount, cartSubtotal } from '@/lib/cart';
 import { formatNaira } from '@/lib/money';
+import { useRequireAccount } from '@/lib/require-account';
 import { useCart } from '@/store/cart';
 import { radius, spacing, useTheme } from '@/theme';
 
@@ -14,6 +15,7 @@ export default function CartScreen() {
   const router = useRouter();
   const { lines, vendorId, vendorName, setQuantity } = useCart();
   const count = cartCount(lines);
+  const requireAccount = useRequireAccount();
 
   if (lines.length === 0) {
     return (
@@ -29,7 +31,7 @@ export default function CartScreen() {
   }
 
   return (
-    <Screen footer={<Button title={`Checkout · ${formatNaira(cartSubtotal(lines))}`} onPress={() => router.push('/checkout')} />}>
+    <Screen footer={<Button title={`Checkout · ${formatNaira(cartSubtotal(lines))}`} onPress={() => requireAccount('Sign in to place your order. Your cart will be waiting.', () => router.push('/checkout'))} />}>
       <View style={[styles.banner, { backgroundColor: colors.primarySoft }]}>
         <ShoppingCart size={22} color={colors.primary} />
         <View style={{ flex: 1 }}>

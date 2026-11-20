@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import { Bell, ChevronRight, FileText, Gift, LogOut, MapPin, MessageCircle, Moon, Pencil, ShieldCheck, type LucideIcon } from 'lucide-react-native';
+import { Bell, ChevronRight, FileText, Gift, LogOut, MapPin, MessageCircle, Moon, Pencil, ShieldCheck, Trash2, UserRound, type LucideIcon } from 'lucide-react-native';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { useMe, useWallet } from '@/api/queries';
@@ -8,7 +8,7 @@ import { Button, IconButton, Screen, Text } from '@/components/ui';
 import { formatNaira } from '@/lib/money';
 import { useCart } from '@/store/cart';
 import { confirm } from '@/store/confirm';
-import { useSession } from '@/store/session';
+import { useIsGuest, useSession } from '@/store/session';
 import { palette, radius, shadows, spacing, useTheme } from '@/theme';
 
 const SUPPORT_WHATSAPP = 'https://wa.me/2348144461726';
@@ -22,6 +22,9 @@ export default function ProfileScreen() {
   const signOut = useSession((s) => s.signOut);
   const clearCart = useCart((s) => s.clear);
   const user = me.data;
+  const guest = useIsGuest();
+
+  if (guest) return <GuestProfile />;
 
   return (
     <Screen safeTop>
@@ -88,6 +91,46 @@ export default function ProfileScreen() {
           })
         }
       />
+
+      <Pressable accessibilityRole="button" onPress={() => router.push('/delete-account')} hitSlop={8} style={({ pressed }) => [styles.deleteLink, pressed && { opacity: 0.7 }]}>
+        <Trash2 size={16} color={colors.danger} />
+        <Text variant="bodyMedium" color="danger">
+          Delete account
+        </Text>
+      </Pressable>
+    </Screen>
+  );
+}
+
+/** Profile tab while browsing as a guest: a way to sign in, plus the settings that don't need an account. */
+function GuestProfile() {
+  const { colors } = useTheme();
+  const router = useRouter();
+  return (
+    <Screen safeTop>
+      <Text variant="title">Profile</Text>
+
+      <View style={[styles.guest, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+        <View style={[styles.avatar, { backgroundColor: colors.primarySoft }]}>
+          <UserRound size={28} color={colors.primary} />
+        </View>
+        <View style={{ gap: spacing.xs, alignItems: 'center' }}>
+          <Text variant="heading" center>
+            You’re browsing as a guest
+          </Text>
+          <Text variant="small" color="muted" center>
+            Sign in to order, send packages, top up your wallet and save addresses. New here? The same step creates your account.
+          </Text>
+        </View>
+        <Button title="Sign in or create account" onPress={() => router.push('/email')} style={{ alignSelf: 'stretch' }} />
+      </View>
+
+      <View style={{ gap: spacing.sm }}>
+        <Item icon={Moon} label="Appearance" href="/settings/appearance" />
+        <Item icon={MessageCircle} label="Help on WhatsApp" onPress={() => Linking.openURL(SUPPORT_WHATSAPP)} />
+        <Item icon={FileText} label="Terms of Service" onPress={() => Linking.openURL('https://vendoltd.com/terms/')} />
+        <Item icon={ShieldCheck} label="Privacy Policy" onPress={() => Linking.openURL('https://vendoltd.com/privacy/')} />
+      </View>
     </Screen>
   );
 }
@@ -115,8 +158,10 @@ function Item({ icon: Icon, label, value, href, onPress }: { icon: LucideIcon; l
 
 const styles = StyleSheet.create({
   user: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1 },
+  guest: { alignItems: 'center', gap: spacing.md, padding: spacing.xl, borderRadius: radius.lg, borderWidth: 1 },
   avatar: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
   wallet: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.xl },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 60, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: radius.lg, borderWidth: 1 },
   rowIcon: { width: 36, height: 36, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  deleteLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, alignSelf: 'center', paddingVertical: spacing.sm },
 });

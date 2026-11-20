@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { ArrowRight } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -7,6 +7,7 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Text } from '@/components/ui';
+import { useSession } from '@/store/session';
 import { palette, radius, spacing, useTheme } from '@/theme';
 
 const slides = [
@@ -27,6 +28,11 @@ export default function WelcomeScreen() {
   const last = index === slides.length - 1;
   const start = () => router.push('/email');
   const artSize = Math.min(width * 0.72, height * 0.3);
+  const continueAsGuest = useSession((s) => s.continueAsGuest);
+  const [browsing, setBrowsing] = useState(false);
+
+  // guests can open the app's browsing screens, so leave the sign-in stack once they're allowed in
+  if (browsing) return <Redirect href="/" />;
 
   return (
     <View style={[styles.root, { backgroundColor: palette.blue }]}>
@@ -84,8 +90,16 @@ export default function WelcomeScreen() {
             icon={last ? undefined : <ArrowRight size={18} color={colors.onPrimary} />}
             onPress={() => (last ? start() : scroller.current?.scrollTo({ x: (index + 1) * width, animated: true }))}
           />
+          <Button
+            title="Continue as guest"
+            variant="ghost"
+            onPress={() => {
+              continueAsGuest();
+              setBrowsing(true);
+            }}
+          />
           <Text variant="small" color="subtle" center>
-            New or returning, it’s the same step: we email you a code.
+            Browse vendors and menus without an account. You’ll sign in when you check out.
           </Text>
         </View>
       </Animated.View>

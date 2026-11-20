@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useCity } from '@/store/city';
+import { useIsSignedIn } from '@/store/session';
 
 import { api } from './client';
 import type { ChatMessage, City, CreateOrderRequest, ProfileDetails, QuoteRequest, TopUpChannel, VendorCategory, LatLng } from './types';
@@ -22,7 +23,8 @@ export const keys = {
   messages: (orderId: string) => ['messages', orderId] as const,
 };
 
-export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => api.getMe() });
+// account data: only fetched when signed in (guests browse without an account)
+export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => api.getMe(), enabled: useIsSignedIn() });
 const useCityId = () => useCity((s) => s.city?.id);
 /** Nothing can be listed until a city is chosen. */
 const cityReady = (cityId: string | undefined) => !!cityId;
@@ -51,15 +53,15 @@ export function useSearch(q: string) {
   return useQuery({ queryKey: keys.search(cityId, q), queryFn: () => api.search(q), enabled: q.trim().length > 1 && cityReady(cityId) });
 }
 
-export const useOrders = (filter: 'active' | 'past') => useQuery({ queryKey: keys.orders(filter), queryFn: () => api.listOrders(filter), refetchInterval: 15_000 });
+export const useOrders = (filter: 'active' | 'past') => useQuery({ queryKey: keys.orders(filter), queryFn: () => api.listOrders(filter), refetchInterval: 15_000, enabled: useIsSignedIn() });
 export const useOrder = (id: string) => useQuery({ queryKey: keys.order(id), queryFn: () => api.getOrder(id), refetchInterval: 8000 });
 /** Polled every few seconds. TODO: use the server's tracking stream (/v1/orders/:id/tracking/stream). */
 /** The road route for the tracking map. It doesn't change during an order, so it is fetched once. */
 export const useRoute = (orderId: string, from?: LatLng, to?: LatLng) => useQuery({ queryKey: ['route', orderId], queryFn: () => api.getRoute(from!, to!), enabled: !!from && !!to, staleTime: Infinity, retry: 0 });
 export const useTracking = (orderId: string) => useQuery({ queryKey: keys.tracking(orderId), queryFn: () => api.getTracking(orderId), refetchInterval: 6000 });
 
-export const useWallet = () => useQuery({ queryKey: keys.wallet, queryFn: () => api.getWallet() });
-export const useNotifications = () => useQuery({ queryKey: keys.notifications, queryFn: () => api.listNotifications() });
+export const useWallet = () => useQuery({ queryKey: keys.wallet, queryFn: () => api.getWallet(), enabled: useIsSignedIn() });
+export const useNotifications = () => useQuery({ queryKey: keys.notifications, queryFn: () => api.listNotifications(), enabled: useIsSignedIn() });
 export const useQuote = (body: QuoteRequest | null) => useQuery({ queryKey: ['quote', body], queryFn: () => api.quote(body!), enabled: body !== null, retry: false, staleTime: 60_000 });
 
 export function useCreateOrder() {
@@ -126,7 +128,7 @@ export function useSendMessage(orderId: string) {
   });
 }
 
-export const useReferrals = () => useQuery({ queryKey: keys.referrals, queryFn: () => api.getReferrals() });
+export const useReferrals = () => useQuery({ queryKey: keys.referrals, queryFn: () => api.getReferrals(), enabled: useIsSignedIn() });
 
 export function useApplyReferralCode() {
   const client = useQueryClient();

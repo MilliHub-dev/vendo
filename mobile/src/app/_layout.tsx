@@ -8,7 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { ConfirmHost } from '@/components/ConfirmHost';
 import { PushHost } from '@/components/PushHost';
-import { useIsSignedIn, useSessionReady } from '@/store/session';
+import { useIsGuest, useIsSignedIn, useSessionReady } from '@/store/session';
 import { fonts, ThemeProvider, useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -38,10 +38,14 @@ export default function RootLayout() {
   );
 }
 
-/** Every screen outside the tab bar is declared here. Signed-out users only reach the (auth) screens. */
+/**
+ * Every screen outside the tab bar is declared here. Signed-out users only reach the (auth) screens;
+ * guests can also browse (tabs, search, vendor menus, cart) and open the (auth) screens to sign in.
+ */
 function RootStack() {
   const { colors, scheme } = useTheme();
   const signedIn = useIsSignedIn();
+  const guest = useIsGuest();
   return (
     <>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
@@ -55,13 +59,17 @@ function RootStack() {
           headerTitleAlign: 'center',
           contentStyle: { backgroundColor: colors.bg },
         }}>
-        <Stack.Protected guard={signedIn}>
+        {/* browsing: open to guests too */}
+        <Stack.Protected guard={signedIn || guest}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-
-          {/* food ordering */}
           <Stack.Screen name="search" options={{ title: 'Search' }} />
           <Stack.Screen name="vendor/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="cart" options={{ title: 'My Cart' }} />
+          <Stack.Screen name="settings/appearance" options={{ title: 'Appearance' }} />
+        </Stack.Protected>
+
+        <Stack.Protected guard={signedIn}>
+          {/* food ordering */}
           <Stack.Screen name="checkout" options={{ title: 'Checkout' }} />
 
           {/* dispatch */}
@@ -80,8 +88,8 @@ function RootStack() {
           <Stack.Screen name="addresses/index" options={{ title: 'Saved addresses' }} />
           <Stack.Screen name="addresses/pick" options={{ title: 'Add address' }} />
           <Stack.Screen name="referrals" options={{ title: 'Refer a friend' }} />
-          <Stack.Screen name="settings/appearance" options={{ title: 'Appearance' }} />
           <Stack.Screen name="profile-edit" options={{ title: 'Edit profile', presentation: 'modal' }} />
+          <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />
         </Stack.Protected>
 
         <Stack.Protected guard={!signedIn}>

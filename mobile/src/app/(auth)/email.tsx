@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import * as Linking from 'expo-linking';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { CircleCheck, Mail, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
@@ -9,6 +9,7 @@ import { api } from '@/api/client';
 import { AuthScaffold } from '@/components/AuthScaffold';
 import { Button, Text } from '@/components/ui';
 import { isEmail } from '@/lib/validate';
+import { useIsGuest, useSession } from '@/store/session';
 import { fonts, radius, spacing, useTheme } from '@/theme';
 
 /** One screen for both sign-up and login: we email a code to the address. */
@@ -21,6 +22,9 @@ export default function EmailScreen() {
   const email = value.trim().toLowerCase();
   const valid = isEmail(email);
   const request = useMutation({ mutationFn: (e: string) => api.requestCode(e) });
+  const guest = useIsGuest(); // already browsing as a guest: they came here from a "Sign in to continue" prompt
+  const continueAsGuest = useSession((s) => s.continueAsGuest);
+  const [browsing, setBrowsing] = useState(false);
   const error = touched && !valid ? 'Enter a valid email address, like you@example.com' : request.isError ? request.error.message : null;
 
   const submit = () => {
@@ -28,6 +32,14 @@ export default function EmailScreen() {
     if (!valid) return;
     request.mutate(email, { onSuccess: () => router.push({ pathname: '/otp', params: { email } }) });
   };
+
+  const browse = () => {
+    if (guest) return router.canGoBack() ? router.back() : router.replace('/');
+    continueAsGuest();
+    setBrowsing(true);
+  };
+
+  if (browsing) return <Redirect href="/" />;
 
   return (
     <AuthScaffold
@@ -38,6 +50,7 @@ export default function EmailScreen() {
       footer={
         <>
           <Button title="Send code" disabled={!value.trim()} loading={request.isPending} onPress={submit} />
+          <Button title={guest ? 'Not now, keep browsing' : 'Continue as guest'} variant="ghost" onPress={browse} />
           <Text variant="small" color="subtle" center>
             By continuing you agree to Vendo’s{' '}
             <Text variant="small" color="primary" accessibilityRole="link" onPress={() => Linking.openURL('https://vendoltd.com/terms/')}>

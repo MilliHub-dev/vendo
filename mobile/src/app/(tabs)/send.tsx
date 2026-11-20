@@ -6,16 +6,28 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { useMe } from '@/api/queries';
 import type { PackageSize, Place } from '@/api/types';
+import { GuestPrompt } from '@/components/GuestPrompt';
 import { AddressSheet, WhenPicker } from '@/components/sheets';
 import { Button, Chip, Input, Screen, Text } from '@/components/ui';
 import { normalisePhone } from '@/lib/phone';
 import { packageSizes, useDispatchDraft } from '@/store/dispatch';
+import { useIsGuest } from '@/store/session';
 import { palette, radius, spacing, useTheme } from '@/theme';
 
 /** Dispatch booking: pickup → drop-off → item → receiver → when, then the fare on the review screen. */
 export default function SendScreen() {
   // a new key gives a fresh form: after a booking, or pre-filled by "Send again"
   const formId = useDispatchDraft((s) => s.formId);
+  const guest = useIsGuest();
+  // booking a rider needs an account (addresses, fares and payment are tied to it)
+  if (guest) {
+    return (
+      <Screen safeTop>
+        <Text variant="title">Send a package</Text>
+        <GuestPrompt art={require('@/assets/images/art-parcel.png')} title="Send anything across town" description="Sign in to book a rider for documents and parcels. You’ll see the price before you pay." />
+      </Screen>
+    );
+  }
   return <SendForm key={formId} />;
 }
 

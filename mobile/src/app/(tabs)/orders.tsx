@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 
 import { useOrders } from '@/api/queries';
+import { GuestPrompt } from '@/components/GuestPrompt';
 import { OrderCard } from '@/components/OrderCard';
 import { Button, EmptyState, Screen, Segmented, Text } from '@/components/ui';
 import { isActive } from '@/lib/order-status';
+import { useIsGuest } from '@/store/session';
 import { spacing, useTheme } from '@/theme';
 
 export default function OrdersScreen() {
@@ -13,6 +15,16 @@ export default function OrdersScreen() {
   const router = useRouter();
   const [filter, setFilter] = useState<'active' | 'past'>('active');
   const orders = useOrders(filter);
+  const guest = useIsGuest();
+
+  if (guest) {
+    return (
+      <Screen safeTop>
+        <Text variant="title">Orders</Text>
+        <GuestPrompt art={require('@/assets/images/art-boxes.png')} title="Your orders live here" description="Sign in to place orders and follow your rider live on the map." />
+      </Screen>
+    );
+  }
 
   return (
     <Screen safeTop>

@@ -162,6 +162,10 @@ export const httpApi: ApiClient = {
     myId = null;
     await saveTokens(null);
   },
+  async deleteAccount(code, reason) {
+    const trimmed = reason?.trim();
+    await request('POST', '/v1/me/deletion-request', { body: { otp: code, confirmation: 'DELETE', ...(trimmed ? { reason: trimmed } : {}) } });
+  },
 
   // ---- cities ----
   async listCities() {
