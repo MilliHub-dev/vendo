@@ -9,7 +9,7 @@ import { breadcrumbSchema, pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: "Download the App — Food Delivery & Dispatch",
-  description: "The Vendo customer app and Vendo Rider app are coming soon to iPhone and Android. Order food, send packages and track deliveries live. Book on WhatsApp today.",
+  description: "Download the Vendo app for iPhone and Android. Order food, send packages and track deliveries live. Free on the App Store and Google Play.",
   path: "/download/",
   keywords: ["Vendo app", "delivery app Nigeria", "dispatch app", "Vendo Rider app"],
 });
@@ -34,14 +34,9 @@ export default function DownloadPage() {
               Vendo in Your <span className="text-blue">Pocket.</span>
             </h1>
             <p className="lead">
-              Order food, send packages and track every delivery live. The Vendo app is coming soon to iPhone and Android.
+              Order food, send packages and track every delivery live. Free on the App Store and Google Play.
             </p>
             <StoreBadges />
-            <div className="page-hero__actions">
-              <a href={whatsappLink("Hi Vendo, please notify me when the app launches.")} className="btn btn--dark" target="_blank" rel="noopener">
-                <WhatsAppIcon /> Notify me at launch
-              </a>
-            </div>
           </div>
           <PhoneMockup />
         </div>
@@ -104,7 +99,7 @@ export default function DownloadPage() {
             <img src="/brand/whatsapp-qr.png" alt="QR code to chat with Vendo on WhatsApp" />
             <div>
               <h3>Need a delivery today?</h3>
-              <p>While the app is on its way, scan the code or tap below to book on WhatsApp.</p>
+              <p>Prefer to chat? Scan the code or tap below to book on WhatsApp.</p>
               <a href={whatsappLink("Hi Vendo, I'd like to book a delivery.")} className="btn btn--white btn--sm mt-24" target="_blank" rel="noopener">
                 <WhatsAppIcon /> Book on WhatsApp
               </a>

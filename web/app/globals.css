@@ -1160,6 +1160,18 @@ a.card:hover .card__foot svg {
   color: #fff;
   line-height: 1.1;
   position: relative;
+  text-decoration: none;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.store-badge:hover {
+  transform: translateY(-2px);
+  opacity: 0.9;
+}
+
+.store-badge:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
 }
 
 .store-badge svg {
@@ -1178,19 +1190,6 @@ a.card:hover .card__foot svg {
   font-weight: 600;
 }
 
-.store-badge .soon {
-  position: absolute;
-  top: -9px;
-  right: -8px;
-  background: var(--blue);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  padding: 3px 8px;
-  border-radius: 999px;
-}
 
 .phone-stage {
   position: relative;

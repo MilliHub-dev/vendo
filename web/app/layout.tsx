@@ -13,7 +13,7 @@ const caveat = Caveat({ subsets: ["latin"], weight: ["600"], variable: "--font-c
 
 // Search-result snippet (≤160 chars); the longer site.description feeds structured data and llms.txt.
 const metaDescription =
-  "Food delivery and same-day bike dispatch in Abuja, Kaduna, Kano and Lagos. Book on WhatsApp in minutes with the price upfront. Vendo app coming soon.";
+  "Food delivery and same-day bike dispatch in Abuja, Kaduna, Kano and Lagos. Get the Vendo app on iPhone and Android, or book on WhatsApp.";
 
 export const metadata: Metadata = {
   // Set NEXT_PUBLIC_SITE_URL to the production domain so social previews use absolute URLs.

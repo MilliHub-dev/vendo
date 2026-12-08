@@ -75,7 +75,7 @@ export default function AboutPage() {
               <div><dt>What we do</dt><dd>Food delivery from local vendors and same-day motorcycle dispatch for parcels and documents</dd></div>
               <div><dt>Cities</dt><dd>{site.cities.join(", ")}</dd></div>
               <div><dt>Head office</dt><dd>{site.address}</dd></div>
-              <div><dt>How to book</dt><dd>WhatsApp {site.phones[0]} — Vendo app coming soon</dd></div>
+              <div><dt>How to book</dt><dd>WhatsApp {site.phones[0]} or the Vendo app</dd></div>
               <div><dt>Payments</dt><dd>Paystack (card, transfer, USSD) and Vendo Wallet</dd></div>
             </dl>
           </div>

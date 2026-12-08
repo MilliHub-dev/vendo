@@ -11,13 +11,18 @@ export const site = {
   legalName: "Vendo Limited",
   tagline: "Fast, Reliable Delivery Services",
   description:
-    "Vendo is a Nigerian delivery company offering food delivery from local vendors and same-day motorcycle dispatch for parcels and documents in Abuja, Kaduna, Kano and Lagos. Book on WhatsApp today — the Vendo app is coming soon.",
+    "Vendo is a Nigerian delivery company offering food delivery from local vendors and same-day motorcycle dispatch for parcels and documents in Abuja, Kaduna, Kano and Lagos. Download the Vendo app on the App Store and Google Play, or book on WhatsApp.",
   email: "Vendoltdnig@gmail.com",
   phones: ["08144461726", "08140454988"],
   whatsapp: "2348144461726", // international format, no "+"
   address: "No. 15 Kawo Road, Kaduna, Nigeria",
   cities: ["Abuja", "Kaduna", "Kano", "Lagos"],
   handle: "@Vendoltd",
+  // the customer app's store listings
+  apps: {
+    ios: "https://apps.apple.com/app/vendo-ng/id6821900166",
+    android: "https://play.google.com/store/apps/details?id=com.vendoltd.vendo",
+  },
   socials: {
     instagram: "https://instagram.com/vendoltd",
     tiktok: "https://www.tiktok.com/@vendoltd",

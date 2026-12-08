@@ -5,7 +5,7 @@ import { ArrowRight, MapPin, Package } from "lucide-react";
 import { whatsappLink } from "@/lib/site";
 import { WhatsAppIcon } from "./BrandIcons";
 
-// Until the app launches, bookings are handled on WhatsApp: this pre-fills the chat.
+// Website bookings are handled on WhatsApp: this pre-fills the chat.
 export function BookingBar() {
   const [pickup, setPickup] = useState("");
   const [dropoff, setDropoff] = useState("");

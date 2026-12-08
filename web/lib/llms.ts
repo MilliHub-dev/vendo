@@ -10,7 +10,7 @@ export function llmsTxt() {
 
 > ${site.description}
 
-Vendo offers two services — food delivery (Food Court) and same-day motorcycle dispatch for parcels and documents — for individuals and businesses in ${cities}, Nigeria. Head office: ${site.address}. Bookings are currently taken on WhatsApp (+${site.whatsapp}); the Vendo customer app and the Vendo Rider app (iOS and Android) are coming soon.
+Vendo offers two services — food delivery (Food Court) and same-day motorcycle dispatch for parcels and documents — for individuals and businesses in ${cities}, Nigeria. Head office: ${site.address}. Customers can order in the Vendo app (App Store: ${site.apps.ios}; Google Play: ${site.apps.android}) or book on WhatsApp (+${site.whatsapp}).
 
 ## Key facts
 - Company: ${site.legalName}, a Nigerian delivery and logistics company
@@ -26,7 +26,7 @@ Vendo offers two services — food delivery (Food Court) and same-day motorcycle
 - [About Vendo](${u("/about/")}): mission, vision, values, cities served
 - [Join Us](${u("/join/")}): become a rider, sell as a vendor, or own a Vendo commercial motorcycle (fuel or electric)
 - [Contact](${u("/contact/")}): WhatsApp, phone, email, office address and map
-- [Download](${u("/download/")}): Vendo and Vendo Rider apps (coming soon)
+- [Download](${u("/download/")}): the Vendo app on the App Store and Google Play
 - [Careers](${u("/careers/")}): teams Vendo hires for
 
 ## Optional

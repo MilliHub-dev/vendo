@@ -17,7 +17,7 @@ export const homeFaqs: Faq[] = [
   },
   {
     q: "How do I book a delivery with Vendo?",
-    a: `Message us on WhatsApp (${site.phones[0]}) with your pickup and delivery locations, or use the booking form on our website. We confirm the price and assign a rider. The Vendo app for iPhone and Android is coming soon.`,
+    a: `Message us on WhatsApp (${site.phones[0]}) with your pickup and delivery locations, or use the booking form on our website. We confirm the price and assign a rider. You can also order and book in the Vendo app, available on the App Store and Google Play.`,
   },
   {
     q: "How much does a Vendo delivery cost?",

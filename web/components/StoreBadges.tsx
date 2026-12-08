@@ -1,26 +1,24 @@
 import { AppleIcon, GooglePlayIcon } from "./BrandIcons";
+import { site } from "@/lib/site";
 
-// Custom "coming soon" badges. Swap for the official Apple/Google badge artwork
-// (and real store URLs) once the apps are published.
+// Links to the Vendo customer app's store listings.
 export function StoreBadges() {
   return (
     <div className="store-badges">
-      <span className="store-badge" aria-label="App Store — coming soon">
+      <a className="store-badge" href={site.apps.ios} target="_blank" rel="noopener" aria-label="Download Vendo on the App Store">
         <AppleIcon />
         <span>
-          <small>Coming soon on the</small>
+          <small>Download on the</small>
           <strong>App Store</strong>
         </span>
-        <span className="soon">Soon</span>
-      </span>
-      <span className="store-badge" aria-label="Google Play — coming soon">
+      </a>
+      <a className="store-badge" href={site.apps.android} target="_blank" rel="noopener" aria-label="Get Vendo on Google Play">
         <GooglePlayIcon />
         <span>
-          <small>Coming soon on</small>
+          <small>Get it on</small>
           <strong>Google Play</strong>
         </span>
-        <span className="soon">Soon</span>
-      </span>
+      </a>
     </div>
   );
 }
