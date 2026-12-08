@@ -1,6 +1,6 @@
 import type { StoreCategory } from '@/api/types';
 
-export const SUPPORT_WHATSAPP = 'https://wa.me/2348144461726';
+export const SUPPORT_WHATSAPP = 'https://wa.me/2349135547574';
 
 export const storeCategories: { value: StoreCategory; label: string; emoji: string }[] = [
   { value: 'restaurant', label: 'Restaurant', emoji: '🍛' },

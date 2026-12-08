@@ -11,7 +11,7 @@ import { confirm } from '@/store/confirm';
 import { useIsGuest, useSession } from '@/store/session';
 import { palette, radius, shadows, spacing, useTheme } from '@/theme';
 
-const SUPPORT_WHATSAPP = 'https://wa.me/2348144461726';
+const SUPPORT_WHATSAPP = 'https://wa.me/2349135547574';
 
 export default function ProfileScreen() {
   const { colors } = useTheme();

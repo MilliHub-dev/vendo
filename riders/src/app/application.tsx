@@ -11,7 +11,7 @@ import { confirm } from '@/store/confirm';
 import { useSession } from '@/store/session';
 import { radius, spacing, useTheme } from '@/theme';
 
-export const SUPPORT_WHATSAPP = 'https://wa.me/2348144461726';
+export const SUPPORT_WHATSAPP = 'https://wa.me/2349135547574';
 
 export const documentInfo: Record<DocumentKind, { title: string; hint: string; icon: LucideIcon }> = {
   identity: { title: 'Government ID', hint: 'NIN slip, voter’s card or passport', icon: IdCard },
