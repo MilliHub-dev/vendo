@@ -18,9 +18,9 @@ const teams = [
   { icon: Bike, name: "City Operations", text: "Run daily delivery in your city — rider supply, dispatch quality and on-time performance.", where: "Abuja · Kaduna · Kano · Lagos" },
   { icon: Users, name: "Rider Success", text: "Onboard, verify and support our riders, from document review to their first 100 trips.", where: "All cities" },
   { icon: Store, name: "Vendor Partnerships", text: "Bring great local restaurants and shops onto Vendo and help them grow.", where: "All cities" },
-  { icon: Headphones, name: "Customer Support", text: "Be the voice of Vendo on WhatsApp and phone — fast, friendly, problem-solving.", where: "Kaduna HQ" },
-  { icon: Code2, name: "Engineering & Product", text: "Build the customer app, Rider app, admin dashboard and real-time systems behind them.", where: "Kaduna HQ / Remote" },
-  { icon: Megaphone, name: "Marketing & Growth", text: "Tell the Vendo story and grow our community of customers across Nigeria.", where: "Kaduna HQ / Lagos" },
+  { icon: Headphones, name: "Customer Support", text: "Be the voice of Vendo on WhatsApp and phone — fast, friendly, problem-solving.", where: "Abuja HQ" },
+  { icon: Code2, name: "Engineering & Product", text: "Build the customer app, Rider app, admin dashboard and real-time systems behind them.", where: "Abuja HQ / Remote" },
+  { icon: Megaphone, name: "Marketing & Growth", text: "Tell the Vendo story and grow our community of customers across Nigeria.", where: "Abuja HQ / Lagos" },
 ];
 
 const why = [

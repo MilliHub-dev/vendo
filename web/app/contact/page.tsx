@@ -9,9 +9,9 @@ import { breadcrumbSchema, pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: "Contact Us — WhatsApp, Phone & Kaduna Office",
-  description: "Book a delivery or get support on WhatsApp or phone (09135547574), email Vendoltdnig@gmail.com, or visit No. 15 Kawo Road, Kaduna.",
+  description: "Book a delivery or get support on WhatsApp or phone (09135547574), email Vendoltdnig@gmail.com, or visit us in Central Area, Abuja.",
   path: "/contact/",
-  keywords: ["Vendo contact", "Vendo WhatsApp", "dispatch rider Kaduna phone number", "Kawo Road Kaduna"],
+  keywords: ["Vendo contact", "Vendo WhatsApp", "dispatch rider Kaduna phone number", "Central Area Abuja"],
 });
 
 export default function ContactPage() {

@@ -49,9 +49,9 @@ export function organizationSchema() {
         telephone: site.phones.map((p) => `+234${p.replace(/^0/, "")}`),
         address: {
           "@type": "PostalAddress",
-          streetAddress: "No. 15 Kawo Road",
-          addressLocality: "Kaduna",
-          addressRegion: "Kaduna State",
+          streetAddress: "Central Area",
+          addressLocality: "Abuja",
+          addressRegion: "Federal Capital Territory",
           addressCountry: "NG",
         },
         areaServed: site.cities.map((c) => ({ "@type": "City", name: c, containedInPlace: { "@type": "Country", name: "Nigeria" } })),

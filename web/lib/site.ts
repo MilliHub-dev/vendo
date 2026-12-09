@@ -15,7 +15,7 @@ export const site = {
   email: "Vendoltdnig@gmail.com",
   phones: ["09135547574"],
   whatsapp: "2349135547574", // international format, no "+"
-  address: "No. 15 Kawo Road, Kaduna, Nigeria",
+  address: "Central Area, Abuja",
   cities: ["Abuja", "Kaduna", "Kano", "Lagos"],
   handle: "@Vendoltd",
   // the customer app's store listings

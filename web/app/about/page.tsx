@@ -168,7 +168,7 @@ export default function AboutPage() {
             <span className="eyebrow">Where we deliver</span>
             <h2 className="h-2">Four Cities. One Network.</h2>
             <p className="lead mt-24">
-              Our headquarters is in Kaduna, and we&apos;re launching with riders and vendor partners in Abuja, Kaduna, Kano and Lagos. Each city
+              Our headquarters is in Abuja, and we&apos;re launching with riders and vendor partners in Abuja, Kaduna, Kano and Lagos. Each city
               has its own pricing and operating hours, so the service fits how that city moves.
             </p>
             <div className="page-hero__actions">
