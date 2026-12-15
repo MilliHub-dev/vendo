@@ -133,7 +133,7 @@ export class PostgresOperationsRepository implements OperationsRepository {
             return menuSchema.parse({ ...r, price_kobo: Number(r.price_kobo) });
         });
     }
-    async vendorOpen(user: string, id: string, open: boolean) { await transaction(this.pool, async (c) => { await this.vendor(c, user, id); await c.query('UPDATE public.vendors SET is_open=$2 WHERE id=$1', [id, open]); await audit(c, user, 'vendor_availability_updated', id); }); }
+    async vendorOpen(user: string, id: string, open: boolean) { await transaction(this.pool, async (c) => { await this.vendor(c, user, id); await c.query('UPDATE public.vendors SET is_open=$2 WHERE id=$1 AND deleted_at IS NULL', [id, open]); await audit(c, user, 'vendor_availability_updated', id); }); }
     async documents(user: string, rider: string) {
         return transaction(this.pool, async (c) => {
             const p = await actor(c, user);

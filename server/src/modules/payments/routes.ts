@@ -9,6 +9,7 @@ import { requireCompleteProfile, type ProfileService } from '../users/service.js
 import { anyOrderSchema } from '../orders/schema.js';
 import { ledgerSchema, methodSchema, paymentSchema, walletSchema, type PaymentRepository } from './schema.js';
 import type {FinanceRepository} from '../finance/schema.js';
+import type {SafePayRepository} from '../safepay/schema.js';
 import type { PaymentService } from './service.js';
 export function registerPaymentRoutes(app:FastifyInstance,auth:AuthGateway,profiles:ProfileService,repository:PaymentRepository,service:PaymentService) {
   const api=app.withTypeProvider<ZodTypeProvider>();
@@ -26,7 +27,7 @@ export function registerPaymentRoutes(app:FastifyInstance,auth:AuthGateway,profi
   // The order ID itself is the debit's idempotency reference.
   api.post('/v1/orders/:id/pay/wallet', {config:{rateLimit:{max:20,timeWindow:'1 minute'}},schema:{...secured,params:z.object({id:z.uuid()}),response:{200:anyOrderSchema,...errorResponses}}},async(request)=>repository.checkout((await identity(request)).id,request.params.id));
 }
-export async function registerPaystackHook(app:FastifyInstance,secret:string|undefined,repository:PaymentRepository,finance?:FinanceRepository) {
+export async function registerPaystackHook(app:FastifyInstance,secret:string|undefined,repository:PaymentRepository,finance?:FinanceRepository,safepay?:SafePayRepository) {
   await app.register(async(scope)=>{
     scope.removeContentTypeParser('application/json');
     scope.addContentTypeParser('application/json',{parseAs:'buffer',bodyLimit:128*1024},(_request,body,done)=>done(null,body));
@@ -40,7 +41,8 @@ export async function registerPaystackHook(app:FastifyInstance,secret:string|und
       if(parsed.data.event==='charge.success') {
         const charge=z.object({reference:z.string().max(100)}).safeParse(parsed.data.data);
         if(!charge.success)throw new ApiError(400,'INVALID_HOOK_PAYLOAD','Invalid payment reference.');
-        if(await repository.find(charge.data.reference))await repository.enqueue(createHash('sha256').update(raw).digest('hex'),parsed.data.event,charge.data.reference);
+        if(charge.data.reference.startsWith('VD-SP-')){if(safepay&&await safepay.findPayment(charge.data.reference))await safepay.enqueueWebhook(createHash('sha256').update(raw).digest('hex'),parsed.data.event,charge.data.reference);}
+        else if(await repository.find(charge.data.reference))await repository.enqueue(createHash('sha256').update(raw).digest('hex'),parsed.data.event,charge.data.reference);
       }
       if(['transfer.success','transfer.failed','transfer.reversed'].includes(parsed.data.event)&&finance){
         const transfer=z.object({reference:z.string().regex(/^vd-w-[0-9a-f-]{36}$/)}).safeParse(parsed.data.data);

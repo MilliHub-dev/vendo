@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Bell, ChevronDown, MapPin, Search, SlidersHorizontal } from 'lucide-react-native';
+import { Bell, ChevronDown, ChevronRight, Handshake, MapPin, Search, SlidersHorizontal } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -83,6 +83,23 @@ export default function HomeScreen() {
           </Pressable>
           <IconButton icon={SlidersHorizontal} label="Filters" size={52} onPress={() => router.push('/search')} />
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Vendo Pay: buy and sell safely"
+          onPress={() => requireAccount('Vendo Pay deals are tied to your account.', () => router.push('/pay'))}
+          style={({ pressed }) => [styles.pay, { backgroundColor: colors.surface, borderColor: colors.line }, pressed && { opacity: 0.85 }]}>
+          <View style={[styles.payIcon, { backgroundColor: colors.primarySoft }]}>
+            <Handshake size={20} color={colors.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text variant="bodyMedium">Vendo Pay</Text>
+            <Text variant="small" color="muted">
+              Buying from a stranger? We hold the money until it arrives.
+            </Text>
+          </View>
+          <ChevronRight size={18} color={colors.subtle} />
+        </Pressable>
       </View>
 
       <PromoCarousel />
@@ -149,6 +166,8 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  pay: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1 },
+  payIcon: { width: 40, height: 40, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   city: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 40, paddingHorizontal: spacing.md, borderRadius: radius.pill, borderWidth: 1 },
   pad: { paddingHorizontal: spacing.lg, gap: spacing.lg },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

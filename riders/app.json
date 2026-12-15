@@ -63,7 +63,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Vendo Rider needs your photos so you can upload your ID and vehicle documents.",
-          "cameraPermission": "Vendo Rider needs your camera so you can photograph your ID and vehicle documents."
+          "cameraPermission": "Vendo Rider needs your camera to photograph your ID and vehicle documents, and packages you collect and deliver."
         }
       ],
       [

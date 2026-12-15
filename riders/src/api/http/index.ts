@@ -8,7 +8,7 @@ import { currentPosition, startTracking, stopTracking } from '@/lib/location';
 import { registerForPush, unregisterPush } from '@/lib/push';
 
 import type { ApiClient } from '../client';
-import type { AppNotification, ChatMessage, DocumentKind, Earnings, Job, JobStatus, Offer, PayoutAccount, Place, Rider, RiderDocument, Trip, User, Withdrawal } from '../types';
+import type { AppNotification, ChatMessage, DocumentKind, Earnings, Job, JobStatus, Offer, PayoutAccount, Place, Rider, RiderDocument, Trip, User, VendoPayJob, Withdrawal } from '../types';
 import { ApiError, request } from './request';
 import { saveTokens } from './tokens';
 
@@ -90,11 +90,22 @@ function toJob(o: SOrder): Job {
     tripDistanceM: q.distance_m, requiresCode: o.type === 'dispatch', acceptedAt: o.status_updated_at ?? o.created_at,
   };
 }
+type SVendoPayJob = { ref: string; shipment_code: string; item: string; photos: { coded: number; delivery: number }; needs: 'rider_coded_photo' | 'delivery_photo' | null };
+const toVendoPay = (v: SVendoPayJob): VendoPayJob => ({
+  ref: v.ref, shipmentCode: v.shipment_code, item: v.item, codedPhotos: v.photos.coded, deliveryPhotos: v.photos.delivery,
+  needs: v.needs === 'rider_coded_photo' ? 'coded' : v.needs === 'delivery_photo' ? 'delivery' : null,
+});
+/** The Vendo Pay side of a dispatch job; null for an ordinary delivery or when Vendo Pay is off. */
+async function vendoPayOf(orderId: string): Promise<VendoPayJob | undefined> {
+  const v = await request<SVendoPayJob | null>('GET', `/v1/rider/safepay/jobs/${orderId}`).catch((e) => (e instanceof ApiError && [404, 503].includes(e.status) ? null : Promise.reject(e)));
+  return v ? toVendoPay(v) : undefined;
+}
 async function job(): Promise<Job | null> {
   const order = await request<SOrder | null>('GET', '/v1/riders/me/job');
   if (!order) return (currentJob = null);
   const pay = (await summary())?.job;
-  currentJob = { ...toJob(order), ...(pay?.order_id === order.id ? { earningKobo: pay.earning_kobo ?? undefined, codeAttemptsLeft: pay.code_attempts_left ?? undefined } : {}) };
+  const vendoPay = order.type === 'dispatch' ? await vendoPayOf(order.id) : undefined;
+  currentJob = { ...toJob(order), vendoPay, ...(pay?.order_id === order.id ? { earningKobo: pay.earning_kobo ?? undefined, codeAttemptsLeft: pay.code_attempts_left ?? undefined } : {}) };
   return currentJob;
 }
 const needJob = () => {
@@ -180,7 +191,17 @@ export const httpApi: ApiClient = {
   async updateJob(action) {
     const before = needJob();
     // keep the pay shown on the job: the order itself doesn't carry it
-    currentJob = { ...toJob(await request<SOrder>('POST', `/v1/rider/orders/${before.id}/status`, { body: { action } })), earningKobo: before.earningKobo, codeAttemptsLeft: before.codeAttemptsLeft };
+    const updated = toJob(await request<SOrder>('POST', `/v1/rider/orders/${before.id}/status`, { body: { action } }));
+    const vendoPay = before.vendoPay ? await vendoPayOf(before.id) : undefined;
+    currentJob = { ...updated, vendoPay, earningKobo: before.earningKobo, codeAttemptsLeft: before.codeAttemptsLeft };
+    return currentJob;
+  },
+  async addJobPhoto(kind, photo) {
+    const current = needJob();
+    const v = await request<SVendoPayJob>('POST', `/v1/rider/safepay/jobs/${current.id}/evidence`, {
+      body: { kind: kind === 'coded' ? 'rider_coded_photo' : 'delivery_photo', mime: photo.mime, data_base64: photo.base64, captured_at: photo.capturedAt, in_app_capture: true },
+    });
+    currentJob = { ...current, vendoPay: toVendoPay(v) };
     return currentJob;
   },
   async confirmDelivery(code) {

@@ -53,5 +53,26 @@ test('Admin portal: real reads, boundaries, audited retry-safe balances and dura
  assert.equal((await app.inject({url:'/v1/admin/me',headers:{authorization:'Bearer customer'}})).statusCode,403);
  assert.equal((await app.inject({url:'/v1/admin/me',headers:{authorization:'Bearer admin'}})).json().role,'admin');
  const page=await app.inject({url:'/v1/admin/portal/data/customers?limit=1&offset=0',headers:{authorization:'Bearer admin'}});assert.equal(page.statusCode,200,page.body);assert.equal(page.json().items.length,1);
+ // deleting a store: refused while an order is open; then hidden, closed for good, staff access removed, history kept
+ const store=(await db.query<{id:string}>("INSERT INTO public.vendors(name,category,city_id,address,latitude,longitude,is_open) VALUES('Mama Put','restaurant',$1,'1 Test Road',9.05,7.49,true) RETURNING id",[city])).rows[0]!.id;
+ await db.query("INSERT INTO public.menu_items(vendor_id,name,category,price_kobo) VALUES($1,'Jollof','Meals',250000)",[store]);
+ await db.query('INSERT INTO vendo_internal.vendor_staff(vendor_id,profile_id) VALUES($1,$2)',[store,rider.id]);
+ const quote=(await db.query<{id:string}>("INSERT INTO vendo_internal.food_quotes(customer_id,vendor_id,snapshot,pricing_version) VALUES($1,$2,'{}','v1') RETURNING id",[customer.id,store])).rows[0]!.id;
+ const order=(await db.query<{id:string}>("INSERT INTO public.orders(code,customer_id,vendor_id,quote_id,payment_method,quote,idempotency_key,status,payment_status) VALUES('VD-DELTEST',$1,$2,$3,'card',$4,'del-key','awaiting_vendor','paid') RETURNING id",[customer.id,store,quote,JSON.stringify({total_kobo:250000})])).rows[0]!.id;
+ const del=(reason='Store closed permanently by its owner.')=>app.inject({method:'POST',url:`/v1/admin/vendors/${store}/delete`,headers:{authorization:'Bearer admin'},payload:{reason}});
+ assert.equal((await app.inject({method:'POST',url:`/v1/admin/vendors/${store}/delete`,headers:{authorization:'Bearer customer'},payload:{reason:'Store closed permanently.'}})).statusCode,403);
+ assert.equal((await del()).json().error.code,'VENDOR_HAS_OPEN_ORDERS');
+ assert.equal((await del('short')).statusCode,400,'a reason is required');
+ await db.query("UPDATE public.orders SET status='cancelled' WHERE id=$1",[order]);
+ assert.equal((await del()).statusCode,200);
+ const gone=(await db.query<{is_active:boolean;is_open:boolean;deleted_at:Date|null}>('SELECT is_active,is_open,deleted_at FROM public.vendors WHERE id=$1',[store])).rows[0]!;
+ assert.deepEqual([gone.is_active,gone.is_open,!!gone.deleted_at],[false,false,true]);
+ assert.equal((await db.query('SELECT 1 FROM vendo_internal.vendor_staff WHERE vendor_id=$1',[store])).rows.length,0,'staff lose access');
+ assert.equal((await db.query('SELECT 1 FROM public.menu_items WHERE vendor_id=$1 AND is_available',[store])).rows.length,0);
+ assert.ok(!(await portal.list(admin.id,'vendors',50,0)).some((v:{id?:unknown})=>v.id===store),'hidden from the admin list');
+ assert.equal((await db.query('SELECT 1 FROM public.orders WHERE id=$1',[order])).rows.length,1,'order history stays');
+ assert.equal((await app.inject({method:'POST',url:`/v1/admin/vendors/${store}/status`,headers:{authorization:'Bearer admin'},payload:{is_active:true,reason:'Trying to bring it back.'}})).json().error.code,'VENDOR_DELETED');
+ assert.equal((await del()).statusCode,404,'already deleted');
+ await assert.rejects(()=>db.query('UPDATE public.vendors SET is_active=true WHERE id=$1',[store]),/vendors_deleted_closed/);
  const invalid=await app.inject({method:'POST',url:'/v1/admin/balances/adjust',headers:{authorization:'Bearer admin','idempotency-key':'valid-key'},payload:{...input,amount_kobo:0}});assert.equal(invalid.statusCode,400);
 });

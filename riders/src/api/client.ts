@@ -12,6 +12,8 @@ import type {
   DocumentKind,
   Earnings,
   Job,
+  JobPhoto,
+  JobPhotoKind,
   Offer,
   PayoutAccount,
   ProfileDetails,
@@ -50,6 +52,8 @@ export interface ApiClient {
   updateJob(action: 'picked_up' | 'on_the_way' | 'delivered'): Promise<Job>;
   /** Dispatch handover. Three wrong codes locks the delivery and sends it to support. */
   confirmDelivery(code: string): Promise<Job>;
+  /** Vendo Pay: the coded-package photo (before pickup) or the delivery photo (at the door). Camera only. */
+  addJobPhoto(kind: JobPhotoKind, photo: JobPhoto): Promise<Job>;
   listMessages(): Promise<ChatMessage[]>;
   sendMessage(text: string): Promise<ChatMessage>;
 

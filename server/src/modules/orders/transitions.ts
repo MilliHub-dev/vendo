@@ -3,7 +3,7 @@ import { ApiError } from '../../lib/errors.js';
 import type { orderStatusSchema } from '../food/schema.js';
 import type { z } from 'zod';
 type Status = z.infer<typeof orderStatusSchema>;
-export type TransitionRow = { id: string; type: string; status: Status; payment_status: string; quote: { total_kobo: number }; assigned_rider_id?: string | null; vendor_ready_at?: Date | null; scheduled_at?: Date | null };
+export type TransitionRow = { id: string; type: string; status: Status; payment_status: string; quote: { total_kobo: number }; assigned_rider_id?: string | null; vendor_ready_at?: Date | null; scheduled_at?: Date | null; safepay_deal_id?: string | null };
 const allowed: Record<Status, Status[]> = {
   pending_payment: ['scheduled','awaiting_vendor','searching_rider','cancelled'], scheduled: ['awaiting_vendor','searching_rider','cancelled'],
   awaiting_vendor: ['searching_rider','cancelled'], searching_rider: ['rider_assigned','cancelled'], rider_assigned: ['picked_up','cancelled'],
@@ -23,7 +23,8 @@ export async function transition(client: pg.PoolClient, row: TransitionRow, targ
     delivered_at=CASE WHEN $2='delivered' THEN now() ELSE delivered_at END,
     cancelled_at=CASE WHEN $2='cancelled' THEN now() ELSE cancelled_at END,
     cancellation_fee_kobo=CASE WHEN $2='cancelled' THEN $3 ELSE cancellation_fee_kobo END,
-    refund_status=CASE WHEN $2='cancelled' AND payment_status='paid' AND ($4::bigint-$3::bigint)>0 THEN 'pending' ELSE refund_status END WHERE id=$1`, [row.id, target, fee, row.quote.total_kobo]);
-  if (target === 'cancelled' && row.payment_status === 'paid' && row.quote.total_kobo > fee) await client.query('INSERT INTO vendo_internal.order_refunds (order_id,amount_kobo) VALUES ($1,$2) ON CONFLICT(order_id) DO NOTHING', [row.id, row.quote.total_kobo-fee]);
+    refund_status=CASE WHEN $2='cancelled' AND payment_status='paid' AND safepay_deal_id IS NULL AND ($4::bigint-$3::bigint)>0 THEN 'pending' ELSE refund_status END WHERE id=$1`, [row.id, target, fee, row.quote.total_kobo]);
+  // a Vendo Pay delivery is paid inside the deal, so any refund goes through the deal, never the order
+  if (target === 'cancelled' && row.payment_status === 'paid' && !row.safepay_deal_id && row.quote.total_kobo > fee) await client.query('INSERT INTO vendo_internal.order_refunds (order_id,amount_kobo) VALUES ($1,$2) ON CONFLICT(order_id) DO NOTHING', [row.id, row.quote.total_kobo-fee]);
   await client.query('INSERT INTO public.order_events (order_id,actor_id,from_status,to_status,reason) VALUES ($1,$2,$3,$4,$5)', [row.id, actorId, row.status, target, reason]);
 }

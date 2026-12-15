@@ -32,6 +32,14 @@ export function createObjectStorage(url: string, key: string, publicBucket: stri
         }
         catch {
             throw failed();
+        } }, async remove(path) { try {
+            await visibility(true);
+            const { error } = await client.storage.from(privateBucket).remove([path]);
+            if (error)
+                throw failed();
+        }
+        catch {
+            throw failed();
         } }, publicUrl(path) { return client.storage.from(publicBucket).getPublicUrl(path).data.publicUrl; } };
 }
 export const unavailableStorage: ObjectStorage = { configured: false, async put() { throw new ApiError(503, 'STORAGE_NOT_CONFIGURED', 'File storage is not configured.'); }, async download() { throw new ApiError(503, 'STORAGE_NOT_CONFIGURED', 'File storage is not configured.'); }, async signed() { throw new ApiError(503, 'STORAGE_NOT_CONFIGURED', 'File storage is not configured.'); }, publicUrl() { throw new ApiError(503, 'STORAGE_NOT_CONFIGURED', 'File storage is not configured.'); } };

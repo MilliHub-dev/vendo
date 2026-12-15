@@ -1,13 +1,14 @@
 import { Redirect, useRouter } from 'expo-router';
-import { CircleDot, MapPin, MessageCircle, Navigation, Phone } from 'lucide-react-native';
+import { Camera, CircleDot, MapPin, MessageCircle, Navigation, Phone, ShieldCheck } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { useAdvanceJob, useJob, useMessages } from '@/api/queries';
-import type { Job, Place } from '@/api/types';
+import { useAddJobPhoto, useAdvanceJob, useJob, useMessages } from '@/api/queries';
+import type { Job, JobPhotoKind, Place } from '@/api/types';
 import { RouteMap } from '@/components/RouteMap';
 import { Badge, Button, Card, IconButton, Row, Screen, Sheet, Text } from '@/components/ui';
 import { formatDistance } from '@/lib/geo';
+import { takeJobPhoto } from '@/lib/job-photo';
 import { formatNaira } from '@/lib/money';
 import { useChatSeen } from '@/store/chat';
 import { confirm } from '@/store/confirm';
@@ -27,6 +28,8 @@ export default function JobScreen() {
   const router = useRouter();
   const job = useJob();
   const advance = useAdvanceJob();
+  const addPhoto = useAddJobPhoto();
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [codeSheet, setCodeSheet] = useState(false);
   const chat = useMessages(!!job.data);
   const seen = useChatSeen((s) => (job.data ? (s.seen[job.data.id] ?? 0) : 0));
@@ -42,7 +45,18 @@ export default function JobScreen() {
   const target = toPickup ? j.pickup : j.dropoff;
   const finished = (done: Job) => router.replace({ pathname: '/job-done', params: { earning: done.earningKobo === undefined ? '' : String(done.earningKobo), title: done.vendorName ?? done.contact?.name ?? 'Delivery', code: done.code } });
 
-  const step = {
+  const shoot = async (kind: JobPhotoKind) => {
+    setPhotoError(null);
+    try {
+      const photo = await takeJobPhoto();
+      if (photo) await addPhoto.mutateAsync({ kind, photo });
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : 'The photo didn’t upload. Try again.');
+    }
+  };
+  const vp = j.vendoPay;
+
+  const regular = {
     rider_assigned: { title: 'Go to the pickup', hint: j.type === 'food' ? `Collect the order from ${j.vendorName}.` : 'Collect the package from the sender.', button: 'I’ve picked it up', action: () => advance.mutate({ action: 'picked_up' }) },
     picked_up: { title: 'Picked up', hint: 'Check you have everything, then start the delivery.', button: 'Start delivery', action: () => advance.mutate({ action: 'on_the_way' }) },
     on_the_way: j.requiresCode
@@ -56,9 +70,17 @@ export default function JobScreen() {
     delivered: { title: 'Delivered', hint: '', button: 'Done', action: () => router.replace('/') },
     cancelled: { title: 'Order cancelled', hint: 'The customer cancelled this order.', button: 'Back to home', action: () => router.replace('/') },
   }[j.status];
+  // Vendo Pay: the server won't allow pickup without the coded photo, or the handover without the delivery photo
+  const step =
+    vp?.needs === 'coded' && j.status === 'rider_assigned'
+      ? { title: 'Write the code, take a photo', hint: `Write ${vp.shipmentCode} clearly on the package, then photograph the package with the code showing.`, button: 'Take coded photo', action: () => void shoot('coded') }
+      : vp?.needs === 'delivery' && j.status === 'on_the_way'
+        ? { title: `Deliver to ${who}`, hint: 'At the door, photograph the package being handed over. Then ask for the delivery code.', button: 'Take delivery photo', action: () => void shoot('delivery') }
+        : regular;
+  const busy = (advance.isPending && !codeSheet) || addPhoto.isPending;
 
   return (
-    <Screen footer={<Button title={step.button} loading={advance.isPending && !codeSheet} onPress={step.action} />}>
+    <Screen footer={<Button title={step.button} icon={step !== regular ? <Camera size={18} color={colors.onPrimary} /> : undefined} loading={busy} onPress={step.action} />}>
       <RouteMap pickupLabel={j.vendorName ?? 'Pickup'} dropoffLabel={j.contact?.name ?? 'Drop-off'} progress={j.status === 'rider_assigned' ? 0 : j.status === 'picked_up' ? 0.04 : 0.55} height={200} />
 
       <View style={{ gap: 2 }}>
@@ -70,6 +92,30 @@ export default function JobScreen() {
         </View>
         <Text color="muted">{step.hint}</Text>
       </View>
+
+      {vp ? (
+        <Card style={{ gap: spacing.sm }}>
+          <View style={styles.stop}>
+            <ShieldCheck size={20} color={colors.primary} />
+            <Text variant="bodyMedium" color="heading" style={{ flex: 1 }}>
+              Vendo Pay delivery
+            </Text>
+            <Badge label={vp.ref} tone="muted" />
+          </View>
+          <Text color="muted">The buyer’s money is held until they check the item, so photos are required.</Text>
+          <View style={[styles.shipment, { backgroundColor: colors.surfaceAlt, borderColor: colors.line }]}>
+            <Text variant="caption" color="subtle">
+              WRITE ON THE PACKAGE
+            </Text>
+            <Text variant="display" color="heading" style={{ letterSpacing: 6 }} accessibilityLabel={`Shipment code ${vp.shipmentCode.split('').join(' ')}`}>
+              {vp.shipmentCode}
+            </Text>
+          </View>
+          <Row label="Coded photo" value={vp.codedPhotos ? 'Done' : 'Before pickup'} />
+          <Row label="Delivery photo" value={vp.deliveryPhotos ? 'Done' : 'At the door'} />
+          {photoError || addPhoto.isError ? <Text color="danger">{photoError ?? addPhoto.error?.message}</Text> : null}
+        </Card>
+      ) : null}
 
       <Card style={{ gap: spacing.md }}>
         <View style={styles.stop}>
@@ -182,5 +228,6 @@ const styles = StyleSheet.create({
   unread: { position: 'absolute', top: -4, right: -4, minWidth: 20, height: 20, paddingHorizontal: 4, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   rule: { height: StyleSheet.hairlineWidth, marginVertical: spacing.xs },
   boxes: { flexDirection: 'row', gap: spacing.md, justifyContent: 'center', paddingVertical: spacing.sm },
+  shipment: { alignItems: 'center', paddingVertical: spacing.md, borderRadius: radius.md, borderWidth: 1, gap: 2 },
   box: { width: 60, height: 72, borderRadius: radius.md, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 });

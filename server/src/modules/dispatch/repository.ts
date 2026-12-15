@@ -102,6 +102,8 @@ export class PostgresDispatchRepository implements DispatchRepository {
       const correct = timingSafeEqual(Buffer.from(code.code_hash, 'hex'), Buffer.from(hash, 'hex'));
       if (order.status === 'delivered' && code.consumed_at && correct) return 'delivered';
       if (order.payment_status !== 'paid' || order.status !== 'on_the_way' || code.consumed_at) throw new ApiError(409, 'INVALID_ORDER_STATE', 'This order is not ready for delivery confirmation.');
+      if (order.safepay_deal_id && !(await client.query("SELECT 1 FROM vendo_internal.safepay_evidence WHERE deal_id=$1 AND kind='delivery_photo' AND uploader_id=$2", [order.safepay_deal_id, riderId])).rows[0])
+        throw new ApiError(409, 'PHOTO_REQUIRED', 'Take the delivery photo before entering the code.');
       if (!correct) {
         await client.query('UPDATE vendo_internal.dispatch_delivery_codes SET attempts=attempts+1,locked_at=CASE WHEN attempts=2 THEN now() ELSE NULL END WHERE order_id=$1', [orderId]);
         if (code.attempts < 2) return 'incorrect';

@@ -4,6 +4,7 @@ import { createDependencies } from './dependencies.js';
 import { PaymentService } from './modules/payments/service.js';
 import { NotificationService } from './modules/notifications/service.js';
 import { FinanceService } from './modules/finance/service.js';
+import { SafePayService } from './modules/safepay/service.js';
 async function main() {
     const env = readEnv();
     if (!env.DATABASE_URL)
@@ -11,7 +12,7 @@ async function main() {
     const d = await createDependencies(env), shutdown = new AbortController(), stop = () => shutdown.abort();
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
-    const jobs = { matching: () => d.matching.process(100), orders: () => d.orders.processDue(100), payments: () => new PaymentService(d.payments, d.paymentGateway).process(), notifications: () => new NotificationService(d.notifications, d.notificationTransports).process(25, env.NOTIFICATION_REMINDER_MINUTES), referrals: async () => ({ referral_rewards: await d.extras.rewardReferrals(50) }), finance: () => new FinanceService(d.finance, d.transferGateway, env.PAYSTACK_TRANSFERS_ENABLED === 'true').process(20) };
+    const jobs = { matching: () => d.matching.process(100), orders: () => d.orders.processDue(100), payments: () => new PaymentService(d.payments, d.paymentGateway).process(), notifications: () => new NotificationService(d.notifications, d.notificationTransports).process(25, env.NOTIFICATION_REMINDER_MINUTES), referrals: async () => ({ referral_rewards: await d.extras.rewardReferrals(50) }), finance: () => new FinanceService(d.finance, d.transferGateway, env.PAYSTACK_TRANSFERS_ENABLED === 'true').process(20), ...(d.safepay && d.safepayProvider ? { safepay: () => new SafePayService(d.safepay!, d.safepayProvider!, undefined, d.safepayStorage, env.DISPATCH_DELIVERY_CODE_SECRET, env.SAFEPAY_PHOTO_RETENTION_DAYS).process(50) } : {}) };
     try {
         do {
             for (const [kind, run] of Object.entries(jobs)) {

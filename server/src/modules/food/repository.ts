@@ -65,7 +65,7 @@ export class PostgresFoodRepository implements FoodRepository {
       await this.requireAdmin(client, actorId);
       if (!(await client.query('SELECT id FROM public.cities WHERE id=$1 FOR SHARE', [input.city_id])).rows[0]) throw new ApiError(400, 'CITY_NOT_FOUND', 'Choose an existing service city.');
       const values = [id ?? randomUUID(), input.name, input.category, input.cuisine, input.city_id, input.address, input.location.lat, input.location.lng, input.is_open, input.is_active, input.image_url, input.prep_minutes];
-      const result = id ? await client.query<VendorRow>(`UPDATE public.vendors v SET name=$2, category=$3, cuisine=$4, city_id=$5, address=$6, latitude=$7, longitude=$8, is_open=$9, is_active=$10, image_url=$11, prep_minutes=$12 WHERE id=$1 RETURNING ${vendorColumns}`, values)
+      const result = id ? await client.query<VendorRow>(`UPDATE public.vendors v SET name=$2, category=$3, cuisine=$4, city_id=$5, address=$6, latitude=$7, longitude=$8, is_open=$9, is_active=$10, image_url=$11, prep_minutes=$12 WHERE id=$1 AND deleted_at IS NULL RETURNING ${vendorColumns}`, values)
         : await client.query<VendorRow>(`INSERT INTO public.vendors AS v (id,name,category,cuisine,city_id,address,latitude,longitude,is_open,is_active,image_url,prep_minutes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING ${vendorColumns}`, values);
       if (!result.rows[0]) throw new ApiError(404, 'VENDOR_NOT_FOUND', 'Vendor not found.');
       await client.query('INSERT INTO vendo_internal.catalog_audit (actor_id,action,target_id) VALUES ($1,$2,$3)', [actorId, id ? 'vendor_updated' : 'vendor_created', result.rows[0].id]);
@@ -140,7 +140,7 @@ export class PostgresFoodRepository implements FoodRepository {
     });
   }
   async listOrders(userId: string, filter: 'active' | 'past', limit: number, offset: number) {
-    const { rows } = await this.pool.query<OrderRow>(`SELECT * FROM public.orders WHERE customer_id=$1 AND
+    const { rows } = await this.pool.query<OrderRow>(`SELECT * FROM public.orders WHERE customer_id=$1 AND safepay_deal_id IS NULL AND
       CASE WHEN $2='past' THEN status IN ('delivered','cancelled') ELSE status NOT IN ('delivered','cancelled') END
       ORDER BY created_at DESC,id LIMIT $3 OFFSET $4`, [userId, filter, limit, offset]);
     return rows.map((row) => serializeOrder(row));

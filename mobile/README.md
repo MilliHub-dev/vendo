@@ -40,7 +40,7 @@ reference/             the design references
 
 ## Backend
 
-The app talks to the Vendo API. Screens only use `src/api/queries.ts`; `src/api/client.ts` is the contract and `src/api/http/` implements it. The address is `EXPO_PUBLIC_API_URL` in `.env` and `eas.json` (`https://api.vendoltd.com`). There is no demo or sample-data mode.
+The app talks to the Vendo API. Screens only use `src/api/queries.ts`; `src/api/client.ts` is the contract and `src/api/http/` implements it. The address is `EXPO_PUBLIC_API_URL` in `.env` and `eas.json` (`https://api.vendoltd.com`). There is no demo or sample-data mode, except Vendo Pay, which is on sample data unless switched to the server (below).
 
 Sign-in tokens are kept in the device keychain (`expo-secure-store`). An expired session is renewed automatically; if it can't be, the app returns to sign-in.
 
@@ -75,3 +75,30 @@ Everything that needs a signed-in account was written against the server's contr
 - Referral reward amounts and friends' names aren't sent by the server, so the Referrals screen shows counts and generic wording.
 - "Order again" for dishes with options reopens the vendor's menu instead of refilling the cart.
 - The home banners are fixed artwork, not the server's `/v1/growth/banners`.
+
+## Vendo Pay (preview by default, server-backed with a switch)
+
+Vendo Pay (SafePay in `Vendo SafePay Engineering Specification.docx`) lets two people trade through a held payment: the buyer pays into a hold, the seller packs the item, a Vendo rider delivers it, and the money is released after the buyer accepts or the inspection time ends.
+
+- **Screens**: `src/app/pay/` (home, start a deal, deal details with pay/pack/accept actions, invite review, report a problem). Entry points: the Vendo Pay card on Home and the Vendo Pay row on Profile.
+- **Data**: screens use `src/api/safepay/index.ts` only. `types.ts` is the contract. Two implementations:
+  - `mock.ts` (default): in-memory sample deals, labelled "Preview with sample deals. No real money moves yet." Try invite code `VP7K2Q`; the dashed "Preview only" card performs the step someone else would take next.
+  - `http.ts`: the server's `/v1/safepay/*` endpoints. Turn it on with `EXPO_PUBLIC_SAFEPAY=live` (in `.env`, or per profile in `eas.json`). The server must have `SAFEPAY_ENABLED=true`, which it only allows with a Paystack **test** key.
+- **Live mode differences**:
+  - The invite code is shown once, right after the deal is created (the server keeps only a hash). After that the seller sees "Get a new code", which issues a fresh code and cancels the old one.
+  - The server doesn't text invites; the person who started the deal shares the code.
+  - There's no photo step on the server yet, so the seller confirms "Packed and ready for pickup" instead of taking a photo.
+  - Pickup and delivery are recorded by an admin until rider jobs are linked.
+  - Deal screens refresh every 4 seconds while a payment, release or refund is in progress; there's no push yet.
+- **Delivery**: the seller's pickup and the buyer's drop-off are picked with the same address sheet as Send (search, current location, saved addresses). The fee comes from the server (`quoteDelivery`). Within one city it's priced by distance; between cities (interstate) it uses a route price set by Vendo. "Who pays delivery?" is chosen per deal (buyer, seller or split). Each person sees their own exact address and only the city of the other's. In preview mode `mock.ts` uses placeholder prices for Abuja, Kaduna, Kano and Lagos.
+- **Photos**: `src/lib/photo.ts` opens the camera with `expo-image-picker` (gallery only for the buyer's problem photos) and sends the photo to the server, which stores it privately with a SHA-256 fingerprint. The seller must photograph the packed item before "Ready for pickup"; the buyer can add up to 6 photos when reporting a problem; tapping a photo opens it through a one-minute link. `expo-image-picker` is a native module, so **photos need a new EAS build**. The module is loaded only when a photo is taken, so older builds that get this code over the air show "Update the Vendo app…" instead of crashing.
+- **Verified**: a full deal (create, invite, accept, pay, pack, pickup, delivery, accept, settled) was run in a browser against a local server with a fake payment provider, and so were within-state and interstate delivery prices with a split payer.
+
+Do not ship `EXPO_PUBLIC_SAFEPAY=live` to customers until there is legal advice and an authorised payment partner; release and refund on the server are still stand-ins.
+
+Still to decide or build in the app:
+- **Fee**: `dealFee()` in `src/lib/safepay.ts` is a placeholder (1.5%, ₦100 minimum, ₦2,000 cap). So are the ₦1,000 to ₦500,000 price limits and the 24/48/72-hour inspection choices.
+- **Camera**: the packed-item photo is a stand-in sheet. Real in-app capture needs `expo-camera` and a new development build; dispute photos too.
+- **Buyer's delivery code**: shown from a stand-in in the preview; the server doesn't issue one yet.
+- **Photos**: evidence upload and the photo checker aren't on the server yet.
+- **Invite links**: invites are codes typed in the app. A tappable link (`vendo://pay/invite/CODE` or a web URL) needs the server to send it by SMS.

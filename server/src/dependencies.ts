@@ -41,6 +41,8 @@ import {createTransferGateway} from './integrations/transfers.js';
 import {createObjectStorage,unavailableStorage} from './integrations/storage.js';
 import {PostgresMediaRepository} from './modules/media/repository.js';
 import {PostgresVendorRepository} from './modules/vendors/repository.js';
+import {PostgresSafePayRepository} from './modules/safepay/repository.js';
+import {createSafePayProvider} from './modules/safepay/service.js';
 const unavailable = async (): Promise<never> => {
   throw new ApiError(503, 'PROVIDER_NOT_CONFIGURED', 'This service is not configured yet.');
 };
@@ -76,6 +78,7 @@ export async function createDependencies(env: Env): Promise<Dependencies> {
       ...(env.BREVO_API_KEY&&env.BREVO_EMAIL_SENDER?{email:createBrevoEmailSender(env.BREVO_API_KEY,env.BREVO_EMAIL_SENDER,env.BREVO_EMAIL_SENDER_NAME)}:{}),
     },
     matching: pool ? new PostgresMatchingRepository(pool) : { register: unavailable, rider: unavailable, review: unavailable, presence: unavailable, locate: unavailable, currentOffer: unavailable, respond: unavailable, job: unavailable, savePolicy: unavailable, tracking: unavailable, retry: unavailable, cancelSearch: unavailable, queue: unavailable, process: unavailable },
+    ...(pool && env.SAFEPAY_ENABLED === 'true' && env.PAYSTACK_SECRET_KEY ? { safepay: new PostgresSafePayRepository(pool), safepayProvider: createSafePayProvider(createPaystackGateway(env.PAYSTACK_SECRET_KEY, env.PAYSTACK_CALLBACK_URL)), safepayStorage: storage } : {}),
     payments: pool ? new PostgresPaymentRepository(pool) : { prepare: unavailable, initialized: unavailable, review: unavailable, find: unavailable, apply: unavailable, wallet: unavailable, history: unavailable, checkout: unavailable, enqueue: unavailable, pending: unavailable, finishEvents: unavailable, refundWallets: unavailable, reconcileRefund: unavailable },
     paymentGateway: env.PAYSTACK_SECRET_KEY ? createPaystackGateway(env.PAYSTACK_SECRET_KEY, env.PAYSTACK_CALLBACK_URL) : { configured: false, initialize: unavailable, verify: unavailable, verifyRefund: unavailable },
     ...(pool ? {adminPortal: new PostgresAdminPortalRepository(pool),adminBroadcasts:new AdminBroadcasts(pool)} : {}),

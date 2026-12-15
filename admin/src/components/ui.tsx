@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger"; size?: "sm"; block?: boolean; loading?: boolean };
 
@@ -78,8 +78,10 @@ export function Empty({ icon, title, children, action }: { icon: ReactNode; titl
 /** Dialog: closes on Escape, on the backdrop, or the X. `side` renders it as a right-hand panel. */
 export function Modal({ title, onClose, children, footer, wide, side }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; side?: boolean }) {
   const titleId = useId();
+  const dialog = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // with a dialog open on top of another (a photo over a side panel), Escape closes only the top one
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && [...document.querySelectorAll('[role="dialog"]')].at(-1) === dialog.current && onClose();
     document.addEventListener("keydown", onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -91,7 +93,7 @@ export function Modal({ title, onClose, children, footer, wide, side }: { title:
 
   return (
     <div className={side ? "overlay overlay--right" : "overlay"} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className={side ? "drawer" : wide ? "modal modal--wide" : "modal"}>
+      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId} className={side ? "drawer" : wide ? "modal modal--wide" : "modal"}>
         <div className="modal__head">
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>

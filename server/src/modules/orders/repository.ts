@@ -55,6 +55,7 @@ export class PostgresOrderRepository implements OrderRepository {
   }
   private async cancellationFor(client: pg.PoolClient, row: Row): Promise<Cancellation> {
     const deny = (reason: string) => ({ eligible: false, fee_kobo: 0, refund_amount_kobo: 0, reason });
+    if (row.safepay_deal_id) return deny('SAFEPAY_DELIVERY');
     if (!['pending_payment','scheduled','awaiting_vendor','searching_rider','rider_assigned'].includes(row.status)) return deny('CANCELLATION_NOT_ALLOWED');
     if (row.payment_status !== 'paid') return { eligible: true, fee_kobo: 0, refund_amount_kobo: 0, reason: null };
     const policies = await client.query('SELECT * FROM vendo_internal.city_order_policies WHERE city_id=$1 FOR SHARE', [row.quote.city_id]);
@@ -150,6 +151,9 @@ export class PostgresOrderRepository implements OrderRepository {
       const row = (await client.query<Row>('SELECT * FROM public.orders WHERE id=$1 AND assigned_rider_id=$2 FOR UPDATE',[id,actorId])).rows[0];
       if (!row) throw new ApiError(404,'ORDER_NOT_FOUND','Order not found.');
       if (action==='delivered' && row.type==='dispatch') throw new ApiError(409,'DELIVERY_CODE_REQUIRED','Confirm Dispatch delivery with the handover code endpoint.');
+      // Vendo Pay: the rider photographs the package with its shipment code written on it before pickup
+      if (action==='picked_up' && row.safepay_deal_id && !(await client.query("SELECT 1 FROM vendo_internal.safepay_evidence WHERE deal_id=$1 AND kind='rider_coded_photo' AND uploader_id=$2",[row.safepay_deal_id,actorId])).rows[0])
+        throw new ApiError(409,'PHOTO_REQUIRED','Take the coded photo of the package before pickup.');
       await transition(client,row,action,actorId,'rider_update');
       return serializeOrder((await client.query('SELECT * FROM public.orders WHERE id=$1',[id])).rows[0]!);
     });

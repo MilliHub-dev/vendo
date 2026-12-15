@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, Banknote, Bell, Bike, ClipboardList, History, LayoutDashboard, LifeBuoy, LogOut, MapPin, Megaphone, Menu, Store, Users, X, type LucideIcon } from "lucide-react";
+import { BarChart3, Banknote, Bell, Bike, ClipboardList, Handshake, History, LayoutDashboard, LifeBuoy, LogOut, MapPin, Megaphone, Menu, Store, Users, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -36,6 +36,7 @@ const nav: { href: string; label: string; icon: LucideIcon; queue?: string }[] =
   { href: "/customers/", label: "Customers", icon: Users },
   { href: "/payments/", label: "Payments", icon: Banknote, queue: "withdrawals" },
   { href: "/cities/", label: "Cities & pricing", icon: MapPin },
+  { href: "/vendo-pay/", label: "Vendo Pay", icon: Handshake },
   { href: "/promotions/", label: "Promotions", icon: Megaphone },
   { href: "/notifications/", label: "Notifications", icon: Bell },
   { href: "/analytics/", label: "Analytics", icon: BarChart3 },

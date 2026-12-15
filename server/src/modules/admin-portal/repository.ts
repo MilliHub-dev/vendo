@@ -10,6 +10,7 @@ export interface AdminPortalRepository {
   overview(user: string): Promise<Record<string, unknown>>;
   adjust(user: string, input: {kind:'customer'|'rider';id:string;amount_kobo:number;reason:string}, key:string): Promise<{ok:true}>;
   vendorStatus(user:string,id:string,active:boolean,reason:string):Promise<{ok:true}>;
+  deleteVendor(user:string,id:string,reason:string):Promise<{ok:true}>;
 }
 export class PostgresAdminPortalRepository implements AdminPortalRepository {
   constructor(private readonly pool: pg.Pool) {}
@@ -24,7 +25,7 @@ export class PostgresAdminPortalRepository implements AdminPortalRepository {
         vendors: `SELECT v.*,(SELECT count(*)::int FROM public.menu_items m WHERE m.vendor_id=v.id) AS menu_items,
           (SELECT count(*)::int FROM public.orders o WHERE o.quote->>'vendor_id'=v.id::text AND o.status='delivered' AND o.delivered_at>=now()-interval '30 days') AS delivered_30d,
           (SELECT COALESCE(sum((o.quote->>'subtotal_kobo')::bigint),0) FROM public.orders o WHERE o.quote->>'vendor_id'=v.id::text AND o.status='delivered' AND o.delivered_at>=now()-interval '30 days') AS sales_30d_kobo
-          FROM public.vendors v ORDER BY v.name,v.id`,
+          FROM public.vendors v WHERE v.deleted_at IS NULL ORDER BY v.name,v.id`,
         payments: `SELECT id,customer_id,order_id,purpose,reference,method,amount_kobo,currency,status,created_at,verified_at FROM vendo_internal.payment_intents ORDER BY created_at DESC,id`,
         'wallet-transactions': `SELECT * FROM public.wallet_transactions ORDER BY created_at DESC,id`,
         refunds: `SELECT r.*,o.code,o.payment_method FROM vendo_internal.order_refunds r JOIN public.orders o ON o.id=r.order_id ORDER BY r.created_at DESC,r.id`,
@@ -69,9 +70,26 @@ export class PostgresAdminPortalRepository implements AdminPortalRepository {
   }
   async vendorStatus(user:string,id:string,active:boolean,reason:string) {
     return transaction(this.pool,async c=>{await actor(c,user,'admin');
+      if((await c.query('SELECT 1 FROM public.vendors WHERE id=$1 AND deleted_at IS NOT NULL',[id])).rows[0]) throw new ApiError(409,'VENDOR_DELETED','This store was deleted and can’t be switched back on.');
       if(!(await c.query('UPDATE public.vendors SET is_active=$2,is_open=CASE WHEN $2 THEN is_open ELSE false END WHERE id=$1 RETURNING id',[id,active])).rows[0]) throw new ApiError(404,'VENDOR_NOT_FOUND','Vendor not found.');
       await c.query('INSERT INTO vendo_internal.admin_actions(actor_id,action,target_id,reason) VALUES($1,$2,$3,$4)',[user,active?'vendor_reinstated':'vendor_suspended',id,reason]);
       await audit(c,user,active?'vendor_reinstated':'vendor_suspended',id);return {ok:true as const};});
+  }
+  /**
+   * Deleting keeps the row (orders, settlements and payouts point at it) but takes the store out of every list,
+   * closes it for good, hides its menu and removes its staff's portal access. Refused while an order is still open.
+   */
+  async deleteVendor(user:string,id:string,reason:string) {
+    return transaction(this.pool,async c=>{await actor(c,user,'admin');
+      const v=(await c.query<{deleted_at:Date|null}>('SELECT deleted_at FROM public.vendors WHERE id=$1 FOR UPDATE',[id])).rows[0];
+      if(!v||v.deleted_at) throw new ApiError(404,'VENDOR_NOT_FOUND','Vendor not found.');
+      const open=Number((await c.query<{n:string}>("SELECT count(*) n FROM public.orders WHERE vendor_id=$1 AND status NOT IN ('delivered','cancelled')",[id])).rows[0]!.n);
+      if(open) throw new ApiError(409,'VENDOR_HAS_OPEN_ORDERS',`This store has ${open} order${open===1?'':'s'} still open. Finish or cancel ${open===1?'it':'them'} first.`);
+      await c.query('UPDATE public.vendors SET is_active=false,is_open=false,deleted_at=now(),deleted_by=$2 WHERE id=$1',[id,user]);
+      await c.query('UPDATE public.menu_items SET is_available=false WHERE vendor_id=$1',[id]);
+      await c.query('DELETE FROM vendo_internal.vendor_staff WHERE vendor_id=$1',[id]);
+      await c.query('INSERT INTO vendo_internal.admin_actions(actor_id,action,target_id,reason) VALUES($1,$2,$3,$4)',[user,'vendor_deleted',id,reason]);
+      await audit(c,user,'vendor_deleted',id);return {ok:true as const};});
   }
   async adjust(user:string,input:{kind:'customer'|'rider';id:string;amount_kobo:number;reason:string},key:string) {
     return transaction(this.pool,async c=>{

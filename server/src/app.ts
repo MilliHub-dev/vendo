@@ -59,11 +59,18 @@ import {registerOperationsRoutes} from './modules/operations/routes.js';
 import type {FinanceRepository,TransferGateway} from './modules/finance/schema.js';
 import {registerFinanceRoutes} from './modules/finance/routes.js';
 import {FinanceService} from './modules/finance/service.js';
-import type {MediaRepository} from './modules/media/schema.js';
+import type {MediaRepository,ObjectStorage} from './modules/media/schema.js';
 import {registerMediaRoutes} from './modules/media/routes.js';
 import type {VendorRepository} from './modules/vendors/schema.js';
+import type {SafePayProvider,SafePayRepository} from './modules/safepay/schema.js';
+import {registerSafePayRoutes} from './modules/safepay/routes.js';
+import {SafePayService} from './modules/safepay/service.js';
 import {registerVendorRoutes} from './modules/vendors/routes.js';
 export interface Dependencies {
+  safepay?:SafePayRepository;
+  safepayProvider?:SafePayProvider;
+  /** private bucket for Vendo Pay photos */
+  safepayStorage?:ObjectStorage;
   vendors:VendorRepository;
   media:MediaRepository;
   chat:ChatRepository;
@@ -186,7 +193,9 @@ export async function buildApp(env: Env, dependencies: Dependencies) {
   registerOrderRoutes(app, dependencies.auth, profiles, dependencies.orders);
   registerMatchingRoutes(app, dependencies.auth, profiles, dependencies.matching, new TrackingService(dependencies.matching, dependencies.routing));
   registerPaymentRoutes(app, dependencies.auth, profiles, dependencies.payments, new PaymentService(dependencies.payments, dependencies.paymentGateway));
-  await registerPaystackHook(app, env.PAYSTACK_SECRET_KEY, dependencies.payments,dependencies.finance);
+  const safepay = dependencies.safepay && dependencies.safepayProvider ? new SafePayService(dependencies.safepay, dependencies.safepayProvider, dependencies.routing, dependencies.safepayStorage, env.DISPATCH_DELIVERY_CODE_SECRET, env.SAFEPAY_PHOTO_RETENTION_DAYS) : undefined;
+  registerSafePayRoutes(app, dependencies.auth, profiles, env.SAFEPAY_ENABLED === 'true', dependencies.safepay, safepay);
+  await registerPaystackHook(app, env.PAYSTACK_SECRET_KEY, dependencies.payments,dependencies.finance,env.SAFEPAY_ENABLED === 'true' ? dependencies.safepay : undefined);
   await registerSmsHook(app, env.SEND_SMS_HOOK_SECRET, dependencies.sms, dependencies.deliveries, dependencies.limits);
   app.addHook('onClose', async () => dependencies.close());
   return app;

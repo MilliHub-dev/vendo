@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from './client';
-import type { ChatMessage, DocumentFile, DocumentKind, RegisterRiderRequest, Rider, WithdrawalRequest } from './types';
+import type { ChatMessage, DocumentFile, DocumentKind, JobPhoto, JobPhotoKind, RegisterRiderRequest, Rider, WithdrawalRequest } from './types';
 
 export const keys = {
   me: ['me'] as const,
@@ -59,6 +59,15 @@ export function useAdvanceJob() {
       if (finished) for (const key of [keys.trips, keys.earnings, keys.rider, keys.notifications]) client.invalidateQueries({ queryKey: key });
     },
     onError: () => client.invalidateQueries({ queryKey: keys.job }), // refresh attempts left
+  });
+}
+
+/** Vendo Pay: uploads the coded-package or delivery photo, then shows the job with the photo counted. */
+export function useAddJobPhoto() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { kind: JobPhotoKind; photo: JobPhoto }) => api.addJobPhoto(v.kind, v.photo),
+    onSuccess: (job) => client.setQueryData(keys.job, job),
   });
 }
 

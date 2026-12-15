@@ -50,7 +50,15 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Vendo uses your location to fill in your pickup or delivery address when you choose “Use my current location”."
+          "locationWhenInUsePermission": "Vendo uses your location to fill in your pickup or delivery address when you choose “Use my current location”, and to record roughly where a Vendo Pay photo was taken."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Vendo uses your camera for Vendo Pay photos: the packed item before pickup, and anything wrong with what arrived.",
+          "photosPermission": "Vendo lets you add photos of a problem with a Vendo Pay delivery from your gallery.",
+          "microphonePermission": false
         }
       ]
     ],

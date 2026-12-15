@@ -5,6 +5,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { useSafePayLive } from '@/api/safepay';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { ConfirmHost } from '@/components/ConfirmHost';
 import { PushHost } from '@/components/PushHost';
@@ -46,6 +47,7 @@ function RootStack() {
   const { colors, scheme } = useTheme();
   const signedIn = useIsSignedIn();
   const guest = useIsGuest();
+  useSafePayLive();
   return (
     <>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
@@ -90,6 +92,13 @@ function RootStack() {
           <Stack.Screen name="referrals" options={{ title: 'Refer a friend' }} />
           <Stack.Screen name="profile-edit" options={{ title: 'Edit profile', presentation: 'modal' }} />
           <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />
+
+          {/* Vendo Pay (SafePay): held payments between two people, delivered by a Vendo rider */}
+          <Stack.Screen name="pay/index" options={{ title: 'Vendo Pay' }} />
+          <Stack.Screen name="pay/new" options={{ title: 'Start a deal' }} />
+          <Stack.Screen name="pay/[ref]/index" options={{ title: 'Deal' }} />
+          <Stack.Screen name="pay/[ref]/dispute" options={{ title: 'Report a problem', presentation: 'modal' }} />
+          <Stack.Screen name="pay/invite/[code]" options={{ title: 'Deal invite' }} />
         </Stack.Protected>
 
         <Stack.Protected guard={!signedIn}>

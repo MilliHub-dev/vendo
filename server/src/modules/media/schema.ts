@@ -9,6 +9,8 @@ export interface ObjectStorage {
     configured: boolean;
     put(path: string, data: Buffer, mime: string, privateFile: boolean): Promise<void>;
     download(path: string): Promise<Buffer>;
+    /** deletes a private file; optional so simple test doubles needn't provide it */
+    remove?(path: string): Promise<void>;
     signed(path: string): Promise<string>;
     publicUrl(path: string): string;
 }

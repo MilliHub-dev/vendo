@@ -84,7 +84,22 @@ export type Job = {
   /** not sent by the server; it locks the delivery after too many wrong codes */
   codeAttemptsLeft?: number;
   acceptedAt: string;
+  /** set for a Vendo Pay delivery: the rider writes the shipment code on the package and photographs it */
+  vendoPay?: VendoPayJob;
 };
+
+/** Photos a Vendo Pay delivery needs: the coded package before pickup, the handover at the door. */
+export type VendoPayJob = {
+  ref: string;
+  shipmentCode: string;
+  item: string;
+  codedPhotos: number;
+  deliveryPhotos: number;
+  /** the photo the rider must take before their next step */
+  needs: JobPhotoKind | null;
+};
+export type JobPhotoKind = 'coded' | 'delivery';
+export type JobPhoto = { base64: string; mime: 'image/jpeg' | 'image/png'; capturedAt: string };
 
 /** A completed, paid delivery. The server's earnings history gives the amount and time; route details aren't included yet. */
 export type Trip = { id: string; code: string; type?: OrderType; title: string; pickup?: string; dropoff?: string; earningKobo: Kobo; distanceM?: number; completedAt: string };

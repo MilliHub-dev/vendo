@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import { Bell, ChevronRight, FileText, Gift, LogOut, MapPin, MessageCircle, Moon, Pencil, ShieldCheck, Trash2, UserRound, type LucideIcon } from 'lucide-react-native';
+import { Bell, ChevronRight, Handshake, FileText, Gift, LogOut, MapPin, MessageCircle, Moon, Pencil, ShieldCheck, Trash2, UserRound, type LucideIcon } from 'lucide-react-native';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { useMe, useWallet } from '@/api/queries';
@@ -63,6 +63,7 @@ export default function ProfileScreen() {
       </Pressable>
 
       <View style={{ gap: spacing.sm }}>
+        <Item icon={Handshake} label="Vendo Pay" value="Safe deals" href="/pay" />
         <Item icon={MapPin} label="Saved addresses" href="/addresses" />
         <Item icon={Bell} label="Notifications" href="/notifications" />
         <Item icon={Gift} label="Refer a friend" value={user?.referralCode} href="/referrals" />
