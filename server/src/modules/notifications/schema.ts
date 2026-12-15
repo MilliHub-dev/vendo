@@ -1,5 +1,5 @@
 import { z } from 'zod';
-export const notificationSchema = z.object({ id: z.uuid(), kind: z.string(), title: z.string(), body: z.string(), order_id: z.uuid().nullable(), expires_at: z.string().nullable(), read_at: z.string().nullable(), created_at: z.string() });
+export const notificationSchema = z.object({ id: z.uuid(), kind: z.string(), title: z.string(), body: z.string(), order_id: z.uuid().nullable(), safepay_ref: z.string().nullable().optional(), expires_at: z.string().nullable(), read_at: z.string().nullable(), created_at: z.string() });
 export const deviceInput = z.strictObject({ token: z.string().min(20).max(4096).regex(/^[A-Za-z0-9_:.-]+$/), platform: z.enum(['android', 'ios','web']) });
 export const deviceSchema = z.object({ id: z.uuid(), platform: deviceInput.shape.platform, created_at: z.string(), updated_at: z.string() });
 export type Notification = z.infer<typeof notificationSchema>;

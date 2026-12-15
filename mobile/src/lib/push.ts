@@ -44,6 +44,13 @@ export async function unregisterPush(): Promise<void> {
   }
 }
 
+/** The Vendo Pay deal a tapped notification is about, if any. */
+export const dealRefOf = (response: Notifications.NotificationResponse): string | null => {
+  const data = (response.notification.request.content.data ?? {}) as Record<string, unknown>;
+  const ref = data.deal_ref;
+  return typeof ref === 'string' && /^VP-\d{4}-[0-9A-Z]{8}$/.test(ref) ? ref : null;
+};
+
 /** The order a tapped notification is about, if any. */
 export const orderIdOf = (response: Notifications.NotificationResponse): string | null => {
   // FCM data arrives under different keys depending on whether the app was open

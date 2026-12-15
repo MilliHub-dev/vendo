@@ -357,6 +357,17 @@ test('Vendo Pay API/SQL: invite, verified funding, maker-checker refunds, auto-r
   await db.exec('ROLLBACK').catch(() => {});
   const unbalanced = (await db.query('SELECT journal_id FROM vendo_internal.safepay_ledger GROUP BY journal_id HAVING sum(CASE WHEN direction=\'debit\' THEN amount_kobo ELSE -amount_kobo END)<>0')).rows;
   assert.equal(unbalanced.length, 0);
+  // --- notifications: both people hear about each step, never about their own action; tapping opens the deal ---
+  const inbox = async (id: string, ref: string) => (await db.query<{ title: string; safepay_ref: string }>("SELECT title,safepay_ref FROM public.notifications WHERE profile_id=$1 AND kind='safepay' AND safepay_ref=$2 ORDER BY created_at", [id, ref])).rows.map((n) => n.title);
+  const sellerHeard = await inbox(alice.id, third.deal.ref), buyerHeard = await inbox(bob.id, third.deal.ref);
+  for (const title of ['Your Vendo Pay deal was accepted', 'Payment secured', 'Item collected', 'Item delivered', 'Payment released']) assert.ok(sellerHeard.includes(title), `seller: ${title}`);
+  for (const title of ['Payment confirmed', 'Your item is packed', 'Your item is on its way', 'Delivered: check it now', 'Checking time ended']) assert.ok(buyerHeard.includes(title), `buyer: ${title}`);
+  assert.ok(!sellerHeard.includes('Your item is packed'), 'the seller isn’t told about their own step');
+  const disputeHeard = await inbox(alice.id, d1.ref);
+  assert.ok(disputeHeard.includes('The buyer reported a problem') && disputeHeard.includes('Dispute decided'));
+  assert.ok((await inbox(bob.id, d1.ref)).includes('Dispute decided: refund'));
+  const outbox = (await db.query<{ n: number }>("SELECT count(*)::int n FROM vendo_internal.notification_outbox o JOIN public.notifications n ON n.id=o.notification_id WHERE n.kind='safepay'")).rows[0]!.n;
+  assert.ok(outbox > 0, 'queued for delivery');
   // every status change is audited
   const events = (await db.query<{ n: number }>('SELECT count(*)::int n FROM vendo_internal.safepay_events')).rows[0]!.n;
   assert.ok(events > 30);

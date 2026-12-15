@@ -18,9 +18,11 @@ export default function NotificationsScreen() {
       {data?.map((n) => (
         <Pressable
           key={n.id}
-          accessibilityRole={n.orderId ? 'button' : 'text'}
-          disabled={!n.orderId}
-          onPress={() => n.orderId && router.push({ pathname: '/order/[id]', params: { id: n.orderId } })}
+          accessibilityRole={n.orderId || n.dealRef ? 'button' : 'text'}
+          disabled={!n.orderId && !n.dealRef}
+          onPress={() =>
+            n.dealRef ? router.push({ pathname: '/pay/[ref]', params: { ref: n.dealRef } }) : n.orderId && router.push({ pathname: '/order/[id]', params: { id: n.orderId } })
+          }
           style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.line }]}>
           <View style={[styles.icon, { backgroundColor: colors.primarySoft }]}>
             <Bell size={18} color={colors.primary} />

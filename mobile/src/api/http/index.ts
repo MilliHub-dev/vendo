@@ -317,8 +317,8 @@ export const httpApi: ApiClient = {
     return wallet();
   },
   async listNotifications() {
-    const { items } = await request<SPage<{ id: string; title: string; body: string; order_id: string | null; created_at: string }>>('GET', '/v1/me/notifications', { query: { limit: 50 } });
-    return items.map((n): AppNotification => ({ id: n.id, title: n.title, body: n.body, createdAt: n.created_at, orderId: n.order_id ?? undefined }));
+    const { items } = await request<SPage<{ id: string; title: string; body: string; order_id: string | null; safepay_ref?: string | null; created_at: string }>>('GET', '/v1/me/notifications', { query: { limit: 50 } });
+    return items.map((n): AppNotification => ({ id: n.id, title: n.title, body: n.body, createdAt: n.created_at, orderId: n.order_id ?? undefined, dealRef: n.safepay_ref ?? undefined }));
   },
   getReferrals: referrals,
   async applyReferralCode(code) {

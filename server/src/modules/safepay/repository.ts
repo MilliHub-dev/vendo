@@ -26,6 +26,7 @@ const moved = () => new ApiError(409, 'DEAL_STATE_CHANGED', 'This deal has moved
 const REF_CHARS = '0123456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const newRef = () => `VP-${new Date().getUTCFullYear()}-${Array.from({ length: 8 }, () => REF_CHARS[randomInt(REF_CHARS.length)]).join('')}`;
 const PAYMENT_ABANDON_MINUTES = 30;
+const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
 const newShipmentCode = () => Array.from({ length: 6 }, () => REF_CHARS[randomInt(REF_CHARS.length)]).join('');
 /** deal statuses after which nothing more can happen; photo retention counts from the last of these events */
 const CLOSED: readonly DealStatus[] = ['settled', 'refunded', 'cancelled', 'expired'];
@@ -66,8 +67,57 @@ export class PostgresSafePayRepository implements SafePayRepository {
     if (!canMove(row.status, to)) throw moved();
     await client.query(`UPDATE vendo_internal.safepay_deals SET status=$2, updated_at=now(), inspection_ends_at=COALESCE($3, inspection_ends_at) WHERE id=$1`, [row.id, to, extra.inspection_ends_at ?? null]);
     await client.query('INSERT INTO vendo_internal.safepay_events(deal_id,from_status,to_status,actor_id,source,reason) VALUES($1,$2,$3,$4,$5,$6)', [row.id, row.status, to, actor.id, actor.source, reason]);
+    const from = row.status;
     row.status = to;
     if (extra.inspection_ends_at) row.inspection_ends_at = extra.inspection_ends_at;
+    await this.notify(client, row, from, actor, reason);
+  }
+
+  /**
+   * Tells the buyer and seller what just happened, through the normal inbox, push and messaging outbox. The person
+   * who made the change isn't told about their own action. Tapping opens the deal (`safepay_ref`).
+   */
+  private async notify(client: Client, row: Row, from: DealStatus, actor: Actor, reason: string) {
+    const t = this.totals(row), item = row.title, hours = row.inspection_hours;
+    const byDispute = reason.startsWith('dispute_decided');
+    type Msg = [string | null, string, string];
+    const buyer = (title: string, body: string): Msg => [row.buyer_id, title, body];
+    const seller = (title: string, body: string): Msg => [row.seller_id, title, body];
+    const messages: Msg[] = ({
+      awaiting_payment: from !== 'awaiting_counterparty' ? [] : row.created_by === row.seller_id
+        ? [seller('Your Vendo Pay deal was accepted', `The buyer accepted the terms for ${item}. Waiting for them to pay.`)]
+        : [buyer('The seller accepted your deal', `Pay for ${item} to start. Vendo holds the money until you accept the item.`)],
+      funded: [
+        seller('Payment secured', `The buyer paid for ${item}. Vendo is holding ${naira(t.seller_gets_kobo)} for you. Pack the item now.`),
+        buyer('Payment confirmed', `Vendo is holding your money for ${item} until you accept the item.`),
+      ],
+      ready_for_collection: [buyer('Your item is packed', `The seller packed ${item}.${row.delivery_scope === 'within_state' ? ' A rider will collect it soon.' : ''}`)],
+      in_transit: [buyer('Your item is on its way', `${item} has been picked up and is on its way to you.`), seller('Item collected', `${item} was picked up from you.`)],
+      delivered_inspection: [
+        buyer('Delivered: check it now', `You have ${hours} hours to check ${item}. Accept it or report a problem; otherwise payment goes to the seller.`),
+        seller('Item delivered', `${item} was delivered. You’re paid when the buyer accepts it, or after ${hours} hours.`),
+      ],
+      disputed: [
+        seller('The buyer reported a problem', `Payment for ${item} is on hold while Vendo reviews it. You can add photos in the app.`),
+        buyer('We got your report', `Payment for ${item} is on hold while Vendo reviews it.`),
+      ],
+      release_pending: byDispute
+        ? [seller('Dispute decided in your favour', `Your payment for ${item} is being released.`), buyer('Dispute decided', `Vendo decided the seller is paid for ${item}. Open the deal to see why.`)]
+        : reason === 'inspection_window_ended' ? [buyer('Checking time ended', `Payment for ${item} is being released to the seller.`)] : [],
+      settled: [seller('Payment released', `${naira(t.seller_gets_kobo)} for ${item} is on its way to you.`)],
+      refund_pending: byDispute
+        ? [buyer('Dispute decided: refund', `Vendo is refunding ${naira(Number(row.price_kobo))} for ${item}.`), seller('Dispute decided', `Vendo decided to refund the buyer for ${item}. Open the deal to see why.`)]
+        : [buyer('Refund on its way', `Your payment for ${item} is being refunded.`)],
+      refunded: [buyer('Refund sent', `Your refund for ${item} has been sent.`)],
+      cancelled: [buyer('Deal cancelled', `${item} was cancelled. No money was taken.`), seller('Deal cancelled', `${item} was cancelled.`)],
+      expired: [[row.created_by, 'Invite expired', `Nobody joined ${item} in time. Start a new deal if you still want to.`] as Msg],
+    } as Record<string, Msg[]>)[row.status] ?? [];
+    for (const [to, title, body] of messages) {
+      if (!to || to === actor.id) continue;
+      const key = `safepay:${row.ref}:${row.status}`;
+      await client.query('SELECT vendo_internal.notify($1,$2,$3,$4,$5)', [to, key, 'safepay', title, body]);
+      await client.query('UPDATE public.notifications SET safepay_ref=$3 WHERE profile_id=$1 AND dedupe_key=$2', [to, key, row.ref]);
+    }
   }
 
   /** One balanced journal. The deferred trigger rejects the commit if it doesn't balance. */

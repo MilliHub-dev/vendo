@@ -188,7 +188,7 @@ export type ChatMessage = { id: string; orderId: string; from: 'customer' | 'rid
 
 export type TopUpChannel = 'card' | 'transfer' | 'ussd';
 
-export type AppNotification = { id: string; title: string; body: string; createdAt: string; orderId?: string };
+export type AppNotification = { id: string; title: string; body: string; createdAt: string; orderId?: string; /** Vendo Pay deal to open when tapped */ dealRef?: string };
 
 // ---- request bodies ----
 
