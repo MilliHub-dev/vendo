@@ -15,7 +15,7 @@ import { Logo } from "./Logo";
 import { OrderAlert } from "./OrderAlert";
 import { OrderPanel } from "./OrderPanel";
 import { ThemeToggle } from "./ThemeToggle";
-import { Confirm, Spinner, Switch } from "./ui";
+import { Button, Confirm, Spinner, Switch } from "./ui";
 
 const nav: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -64,7 +64,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [bell, setBell] = useState(false);
 
   if (!ok) return <Spinner />;
-  if (store.isError) return <p className="note note--danger">{store.error.message}</p>;
+  if (store.isError) return <div className="stack"><p className="note note--danger">{store.error.message}</p><Button variant="ghost" onClick={() => { void api.logout().catch(() => signOut()); }}>Sign out and use another email</Button></div>;
 
   const waiting = orders.data?.filter((o) => o.status === "new").length ?? 0;
   const open = !!store.data?.isOpen;

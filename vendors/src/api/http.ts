@@ -35,11 +35,19 @@ async function storeOrders(): Promise<Row[]> {
   orderCache.rows = [...newest.filter((r) => !known.has(r.id)), ...orderCache.rows.map((r) => fresh.get(r.id) ?? r)];
   return orderCache.rows;
 }
+/** The email belongs to a rider or staff account, which can't also run a store. */
+export class WrongAccountError extends Error {
+  constructor(role: string) {
+    const kind = role === 'rider' ? 'a Vendo rider account' : 'a Vendo staff account';
+    super(`This email is already used for ${kind}, so it can’t be used for a store. Sign up with a different email address.`);
+    this.name = 'WrongAccountError';
+  }
+}
 let withdrawalKey: { payload: string; key: string } | null = null;
 let registrationKey: { payload: string; key: string } | null = null;
 export const api: ApiClient = {
  async requestCode(email) { await request('/v1/auth/email/otp/request','POST',{email},false); },
- async verifyCode(email,code) { const tokens=await request<Tokens>('/v1/auth/email/otp/verify','POST',{email,token:code},false);useSession.getState().setTokens(tokens);const me=object(await request('/v1/me'));return {token:tokens.access_token,user:me.onboarding_step==='complete'?user(me):null}; },
+ async verifyCode(email,code) { const tokens=await request<Tokens>('/v1/auth/email/otp/verify','POST',{email,token:code},false);useSession.getState().setTokens(tokens);const me=object(await request('/v1/me'));if(!['customer','vendor_staff'].includes(string(me.role))){try{await request('/v1/auth/logout','POST',{scope:'local'});}catch{/* the local sign-out below is what matters */}useSession.getState().signOut();throw new WrongAccountError(string(me.role));}return {token:tokens.access_token,user:me.onboarding_step==='complete'?user(me):null}; },
  async completeSignUp(details) { await request('/v1/me/name','PATCH',{name:details.name});const me=object(await request('/v1/me/phone','PATCH',{phone:details.phone}));return user(me); },
  async getMe() { return user(object(await request('/v1/me'))); },
  async logout() { orderCache = null; try { await request('/v1/auth/logout','POST',{scope:'local'}); } finally { useSession.getState().signOut(); } },
@@ -49,7 +57,7 @@ export const api: ApiClient = {
  async getStore() {
   const me=object(await request('/v1/me'));
   if (me.onboarding_step!=='complete') return null;
-  if (!['customer','vendor_staff'].includes(string(me.role))) throw new Error('This account cannot access the vendor portal.');
+  if (!['customer','vendor_staff'].includes(string(me.role))) throw new WrongAccountError(string(me.role));
   if(me.role==='vendor_staff') { const stores=array(await request('/v1/vendor/stores?limit=50')).map(object); const selected=stores.find(s=>s.id===useSession.getState().selectedStoreId&&s.is_active) ?? stores.find(s=>s.is_active) ?? stores[0];if(selected){const s=store(selected); if(s.approval==='approved'){const data=object(await request(`/v1/vendor/stores/${s.id}/portal`));s.commissionRate=data.commission_rate==null?null:number(data.commission_rate);s.tier=string(data.tier)||'Not assigned';s.ratingCount=number(data.rating_count);}return s;} }
   const result=await request('/v1/vendor/registration');return result?application(object(result)):null;
  },

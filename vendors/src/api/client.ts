@@ -65,4 +65,4 @@ export interface ApiClient {
   listNotifications(): Promise<AppNotification[]>;
 }
 
-export { api } from './http';
+export { api, WrongAccountError } from './http';

@@ -45,7 +45,7 @@ export default function RegisterPage() {
   const [reapplying, setReapplying] = useState(false);
   const [touched, setTouched] = useState(false);
 
-  if (store.isError) return <p className="note note--danger">{store.error.message}</p>;
+  if (store.isError) return <div className="stack"><p className="note note--danger">{store.error.message}</p><Button variant="ghost" onClick={() => { void api.logout().catch(() => signOut()); }}>Sign out and use another email</Button></div>;
   if (!ok || store.isPending) return <Spinner />;
   const reviewing = store.data && !reapplying;
   const shown = reviewing ? 3 : step;

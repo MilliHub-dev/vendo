@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Banknote, Bike, ClipboardList } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
-import { api } from "@/api/client";
+import { api, WrongAccountError } from "@/api/client";
 import { useGate } from "@/components/AppShell";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -93,7 +93,7 @@ export default function LoginPage() {
             <>
               <h2>Enter the code</h2>
               <p className="muted">We sent a 6-digit code to {email}.</p>
-              <Input label="Verification code" className="otp" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6} placeholder="••••••" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} error={verify.isError ? `${verify.error.message}. Check the code and try again.` : touched && code.length < 6 ? "Enter all 6 digits" : null} />
+              <Input label="Verification code" className="otp" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6} placeholder="••••••" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} error={verify.isError ? (verify.error instanceof WrongAccountError ? verify.error.message : `${verify.error.message}. Check the code and try again.`) : touched && code.length < 6 ? "Enter all 6 digits" : null} />
               <Button type="submit" block loading={verify.isPending}>
                 Verify
               </Button>
