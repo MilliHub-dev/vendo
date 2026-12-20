@@ -1,10 +1,10 @@
 import { useRouter } from 'expo-router';
-import { HandCoins, PackageCheck, ShieldCheck, Ticket } from 'lucide-react-native';
+import { ChevronRight, HandCoins, Landmark, PackageCheck, ShieldCheck, Ticket } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { SAFEPAY_PREVIEW, SAMPLE_INVITE_CODE, useDeals } from '@/api/safepay';
-import { DealCard, PreviewNotice } from '@/components/safepay';
+import { useDeals, usePayoutBank } from '@/api/safepay';
+import { DealCard } from '@/components/safepay';
 import { Button, Input, Screen, Segmented, Sheet, Text } from '@/components/ui';
 import { isDealOpen } from '@/lib/safepay';
 import { palette, radius, shadows, spacing, useTheme } from '@/theme';
@@ -20,6 +20,7 @@ export default function PayHome() {
   const { colors } = useTheme();
   const router = useRouter();
   const deals = useDeals();
+  const bank = usePayoutBank();
   const [tab, setTab] = useState<'open' | 'done'>('open');
   const [joining, setJoining] = useState(false);
   const [code, setCode] = useState('');
@@ -56,7 +57,16 @@ export default function PayHome() {
         </View>
       </View>
 
-      {SAFEPAY_PREVIEW ? <PreviewNotice /> : null}
+      <Pressable accessibilityRole="button" onPress={() => router.push('/pay/payout')} style={({ pressed }) => [styles.step, { padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surface }, pressed && { opacity: 0.7 }]}>
+        <Landmark size={20} color={colors.primary} />
+        <View style={{ flex: 1 }}>
+          <Text variant="bodyMedium">Payout account</Text>
+          <Text variant="small" color="muted">
+            {bank.data ? `${bank.data.accountName} ••••${bank.data.lastFour}` : 'Add the bank account you’re paid into when you sell'}
+          </Text>
+        </View>
+        <ChevronRight size={18} color={colors.muted} />
+      </Pressable>
 
       <View style={{ gap: spacing.md }}>
         {steps.map(({ icon: Icon, title, text }) => (
@@ -97,11 +107,6 @@ export default function PayHome() {
       <Sheet visible={joining} onClose={() => setJoining(false)} title="Join a deal" footer={<Button title="Continue" disabled={code.trim().length < 4} onPress={join} />}>
         <Text color="muted">Enter the invite code from the person you’re buying from or selling to. You’ll see the terms before you agree to anything.</Text>
         <Input label="Invite code" placeholder="e.g. VP7K2Q" autoCapitalize="characters" autoCorrect={false} value={code} onChangeText={setCode} onSubmitEditing={join} maxLength={12} />
-        {SAFEPAY_PREVIEW ? (
-          <Text variant="small" color="subtle">
-            Preview: try {SAMPLE_INVITE_CODE}
-          </Text>
-        ) : null}
       </Sheet>
     </Screen>
   );

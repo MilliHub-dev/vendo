@@ -1,12 +1,9 @@
-import type { DealCategory, DealRole, DealStatus, DisputeReason, FeePayer, PayChannel } from '@/api/safepay/types';
+import type { DealCategory, DealRole, DealStatus, DisputeReason, FeePayer, PayChannel, SafePaySettings } from '@/api/safepay/types';
 import type { Kobo } from '@/lib/money';
 
-/**
- * PLACEHOLDER fee: the spec leaves fee levels to management (section 18). 1.5% with a ₦100 minimum
- * and ₦2,000 cap is only for the preview. The server will price deals; the app just shows its numbers.
- */
-export function dealFee(priceKobo: Kobo): Kobo {
-  return Math.min(200_000, Math.max(10_000, Math.round(priceKobo * 0.015)));
+/** The Vendo Pay fee for a price, from the rate Vendo sets (the server charges the same). */
+export function dealFee(priceKobo: Kobo, s: Pick<SafePaySettings, 'feeBps' | 'feeMinKobo' | 'feeMaxKobo'>): Kobo {
+  return Math.min(s.feeMaxKobo, Math.max(s.feeMinKobo, Math.round((priceKobo * s.feeBps) / 10_000)));
 }
 
 /** What the buyer pays in, and what the seller receives on release. */
@@ -25,8 +22,6 @@ export const totalsOf = (d: { priceKobo: Kobo; feeKobo: Kobo; feePaidBy: FeePaye
 export const routeLabel = (d: { scope: 'within_state' | 'interstate'; pickup: { city: string }; dropoff: { city: string } }) =>
   d.scope === 'interstate' ? `${d.pickup.city} → ${d.dropoff.city}` : `within ${d.pickup.city}`;
 
-export const MIN_PRICE_KOBO = 100_000; // ₦1,000
-export const MAX_PRICE_KOBO = 50_000_000; // ₦500,000 pilot limit (open decision in the spec)
 
 export const categories: { value: DealCategory; label: string; emoji: string }[] = [
   { value: 'electronics', label: 'Phones & gadgets', emoji: '📱' },
@@ -38,7 +33,6 @@ export const categories: { value: DealCategory; label: string; emoji: string }[]
 ];
 export const categoryEmoji = (c: DealCategory) => categories.find((x) => x.value === c)?.emoji ?? '📦';
 
-export const inspectionOptions = [24, 48, 72];
 
 export const feePayerLabels: Record<FeePayer, string> = { buyer: 'Buyer pays', seller: 'Seller pays', split: 'Split 50/50' };
 export const payChannelLabels: Record<PayChannel, string> = { card: 'Debit card', transfer: 'Bank transfer', ussd: 'USSD' };

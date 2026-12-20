@@ -1,11 +1,12 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { ApiError } from '../../lib/errors.js';
+import { NEAR_DUPLICATE_BITS } from './photo-hash.js';
 import type { PaymentMethod } from '../payments/schema.js';
 import {
   buyerShare, canMove, dealFee, dealSchema, dealTotals, termsHash,
   cameraOnlyKinds, type Actor, type CreateDeal, type EvidenceKind, type Deal, type DealStatus, type DeliveryCity, type DeliveryQuote, type InvitePreview, type Place, type ProviderCharge, type ProviderResult,
-  type SafePayIntent, type SafePayRepository, type TermsBody, type AdminQueue, type AdminDealSummary, type RiderJob, type RiderEvidenceUpload,
+  type SafePayIntent, type SafePayRepository, type TermsBody, type SafePaySettings, DEFAULT_SETTINGS, type AdminQueue, type AdminDealSummary, type RiderJob, type RiderEvidenceUpload,
 } from './schema.js';
 
 type Row = {
@@ -16,7 +17,7 @@ type Row = {
   distance_m: number | null; delivery_fee_kobo: string | number; delivery_paid_by: 'buyer'|'seller'|'split'; status: DealStatus; terms_version: number; inspection_ends_at: Date | null;
   hold_reason: string | null; shipment_code: string | null; pickup_city_id: string; dropoff_city_id: string; created_at: Date;
 };
-type Evidence = { id: string; kind: EvidenceKind; storage_path: string; mime: string; bytes: number; sha256: string; captured_at: string; location?: { lat: number; lng: number } | undefined; device_id?: string | undefined; in_app_capture: boolean };
+type Evidence = { id: string; kind: EvidenceKind; storage_path: string; mime: string; bytes: number; sha256: string; phash?: string | null; captured_at: string; location?: { lat: number; lng: number } | undefined; device_id?: string | undefined; in_app_capture: boolean };
 type Client = pg.PoolClient;
 
 const notFound = () => new ApiError(404, 'DEAL_NOT_FOUND', 'Deal not found.');
@@ -233,7 +234,12 @@ export class PostgresSafePayRepository implements SafePayRepository {
     return this.tx(async (client) => {
       const me = await this.profile(client, userId);
       if (me?.phone && me.phone === input.counterparty.phone) throw new ApiError(409, 'SELF_DEAL', 'You can’t start a deal with yourself.');
-      const fee = dealFee(input.price_kobo);
+      const settings = await this.readSettings(client, true);
+      if (input.price_kobo < settings.min_price_kobo || input.price_kobo > settings.max_price_kobo)
+        throw new ApiError(400, 'PRICE_OUT_OF_RANGE', `Vendo Pay deals must be between ${naira(settings.min_price_kobo)} and ${naira(settings.max_price_kobo)}.`);
+      if (!settings.inspection_hours.includes(input.inspection_hours))
+        throw new ApiError(400, 'INSPECTION_HOURS_NOT_OFFERED', `Choose a checking time of ${settings.inspection_hours.join(', ')} hours.`);
+      const fee = dealFee(input.price_kobo, settings);
       const row = (await client.query<Row>(`INSERT INTO vendo_internal.safepay_deals(ref,created_by,buyer_id,seller_id,counterparty_name,counterparty_phone,title,description,category,
           price_kobo,fee_kobo,fee_paid_by,inspection_hours,pickup_area,dropoff_area,pickup,dropoff,pickup_city_id,dropoff_city_id,
           delivery_scope,distance_m,delivery_fee_kobo,delivery_paid_by,status)
@@ -248,6 +254,53 @@ export class PostgresSafePayRepository implements SafePayRepository {
       await client.query('INSERT INTO vendo_internal.safepay_invites(deal_id,code_hash,expires_at) VALUES($1,$2,$3)', [row.id, invite.codeHash, invite.expiresAt]);
       await client.query("INSERT INTO vendo_internal.safepay_events(deal_id,from_status,to_status,actor_id,source,reason) VALUES($1,NULL,'awaiting_counterparty',$2,'customer','deal_created')", [row.id, userId]);
       return this.serialize(client, row, userId);
+    });
+  }
+
+  private async readSettings(client: Client | pg.Pool, share = false): Promise<SafePaySettings> {
+    const r = (await client.query(`SELECT * FROM vendo_internal.safepay_settings WHERE id${share ? ' FOR SHARE' : ''}`)).rows[0];
+    if (!r) return DEFAULT_SETTINGS;
+    return { fee_bps: r.fee_bps, fee_min_kobo: Number(r.fee_min_kobo), fee_max_kobo: Number(r.fee_max_kobo), min_price_kobo: Number(r.min_price_kobo), max_price_kobo: Number(r.max_price_kobo),
+      inspection_hours: [...(r.inspection_hours as number[])].sort((a, b) => a - b) };
+  }
+  settings() { return this.readSettings(this.pool); }
+  async saveSettings(adminId: string, s: SafePaySettings) {
+    return this.tx(async (client) => {
+      await this.adminCheck(client, adminId);
+      const hours = [...s.inspection_hours].sort((a, b) => a - b);
+      await client.query(`INSERT INTO vendo_internal.safepay_settings(id,fee_bps,fee_min_kobo,fee_max_kobo,min_price_kobo,max_price_kobo,inspection_hours,updated_by,updated_at)
+        VALUES(true,$1,$2,$3,$4,$5,$6,$7,now()) ON CONFLICT(id) DO UPDATE SET fee_bps=$1,fee_min_kobo=$2,fee_max_kobo=$3,min_price_kobo=$4,max_price_kobo=$5,inspection_hours=$6,updated_by=$7,updated_at=now()`,
+        [s.fee_bps, s.fee_min_kobo, s.fee_max_kobo, s.min_price_kobo, s.max_price_kobo, hours, adminId]);
+      await client.query("INSERT INTO vendo_internal.admin_actions(actor_id,action,target_id,reason) VALUES($1,'safepay_settings_changed',$1,$2)", [adminId, `Vendo Pay fee ${s.fee_bps / 100}% (${naira(s.fee_min_kobo)}–${naira(s.fee_max_kobo)}), deals ${naira(s.min_price_kobo)}–${naira(s.max_price_kobo)}, checking ${hours.join('/')} h`]);
+      return this.readSettings(client);
+    });
+  }
+
+  async payoutBank(userId: string) {
+    const r = (await this.pool.query('SELECT bank_code,last_four,account_name,updated_at FROM vendo_internal.safepay_payout_banks WHERE profile_id=$1', [userId])).rows[0];
+    return r ? { bank_code: r.bank_code, last_four: r.last_four, account_name: r.account_name, updated_at: (r.updated_at as Date).toISOString() } : null;
+  }
+  async savePayoutBank(userId: string, b: { bank_code: string; last_four: string; account_name: string; recipient_code: string }) {
+    await this.pool.query(`INSERT INTO vendo_internal.safepay_payout_banks(profile_id,bank_code,last_four,account_name,recipient_code) VALUES($1,$2,$3,$4,$5)
+      ON CONFLICT(profile_id) DO UPDATE SET bank_code=$2,last_four=$3,account_name=$4,recipient_code=$5,updated_at=now()`, [userId, b.bank_code, b.last_four, b.account_name, b.recipient_code]);
+    return (await this.payoutBank(userId))!;
+  }
+
+  /** A failed release or refund (e.g. a closed bank account) is asked for again; a second admin must approve it. */
+  async retryInstruction(adminId: string, id: string) {
+    return this.tx(async (client) => {
+      const ins = (await client.query<{ deal_id: string; kind: 'release'|'refund'; status: string; amount_kobo: string; reason: string }>('SELECT deal_id,kind,status,amount_kobo,reason FROM vendo_internal.safepay_instructions WHERE id=$1 FOR UPDATE', [id])).rows[0];
+      if (!ins) throw new ApiError(404, 'INSTRUCTION_NOT_FOUND', 'Instruction not found.');
+      const row = (await client.query<Row>('SELECT * FROM vendo_internal.safepay_deals WHERE id=$1 FOR UPDATE', [ins.deal_id])).rows[0]!;
+      await this.adminCheck(client, adminId, row);
+      if (ins.status !== 'failed') throw new ApiError(409, 'INSTRUCTION_STATE_CHANGED', 'Only a failed payment can be retried.');
+      if ((await client.query("SELECT 1 FROM vendo_internal.safepay_instructions WHERE deal_id=$1 AND kind=$2 AND status NOT IN ('failed','cancelled')", [ins.deal_id, ins.kind])).rows[0])
+        throw new ApiError(409, 'INSTRUCTION_STATE_CHANGED', 'This payment was already asked for again.');
+      await client.query("UPDATE vendo_internal.safepay_instructions SET status='cancelled' WHERE id=$1", [id]);
+      await client.query(`INSERT INTO vendo_internal.safepay_instructions(deal_id,kind,amount_kobo,idempotency_key,status,reason,requested_by) VALUES($1,$2,$3,$4,'awaiting_approval',$5,$6)`,
+        [ins.deal_id, ins.kind, ins.amount_kobo, `vp-${ins.kind}-${randomUUID()}`, ins.reason, adminId]);
+      await client.query("INSERT INTO vendo_internal.safepay_events(deal_id,from_status,to_status,actor_id,source,reason) VALUES($1,$2,$2,$3,'admin',$4)", [row.id, row.status, adminId, `${ins.kind}_retried`]);
+      return { status: 'awaiting_approval' };
     });
   }
 
@@ -305,12 +358,15 @@ export class PostgresSafePayRepository implements SafePayRepository {
     };
     // who took each photo, and where (staff only); whether the file is still stored
     const photos = (await this.pool.query(`SELECT e.id,e.kind,e.uploader_id,e.captured_at,e.received_at,e.in_app_capture,e.capture_lat,e.capture_lng,e.bytes,
-        (pu.evidence_id IS NOT NULL) AS deleted, pr.name AS uploader_name, pr.role AS uploader_role
+        (pu.evidence_id IS NOT NULL) AS deleted, pr.name AS uploader_name, pr.role AS uploader_role,
+        e.similar_distance, se.id AS similar_id, se.kind AS similar_kind, sd.ref AS similar_ref
       FROM vendo_internal.safepay_evidence e JOIN public.profiles pr ON pr.id=e.uploader_id
+      LEFT JOIN vendo_internal.safepay_evidence se ON se.id=e.similar_to LEFT JOIN vendo_internal.safepay_deals sd ON sd.id=se.deal_id
       LEFT JOIN vendo_internal.safepay_evidence_purges pu ON pu.evidence_id=e.id WHERE e.deal_id=$1 ORDER BY e.received_at, e.id`, [row.id])).rows
       .map((e) => ({ id: e.id, kind: e.kind, by: e.uploader_id === row.buyer_id ? 'buyer' : e.uploader_id === row.seller_id ? 'seller' : e.uploader_role === 'rider' ? 'rider' : 'staff',
         by_name: e.uploader_name ?? null, captured_at: (e.captured_at as Date).toISOString(), received_at: (e.received_at as Date).toISOString(),
-        in_app_capture: e.in_app_capture, location: e.capture_lat === null ? null : { lat: e.capture_lat, lng: e.capture_lng }, bytes: e.bytes, deleted: e.deleted }));
+        in_app_capture: e.in_app_capture, location: e.capture_lat === null ? null : { lat: e.capture_lat, lng: e.capture_lng }, bytes: e.bytes, deleted: e.deleted,
+        similar_to: e.similar_id ? { evidence_id: e.similar_id, deal_ref: e.similar_ref, kind: e.similar_kind, distance: e.similar_distance } : null }));
     const dispute = (await this.pool.query('SELECT reason,details,status,decision,rationale,decided_by,decided_at,opened_at FROM vendo_internal.safepay_disputes WHERE deal_id=$1', [row.id])).rows[0] ?? null;
     return { ...deal, buyer_id: row.buyer_id, seller_id: row.seller_id, buyer: await person(row.buyer_id), seller: await person(row.seller_id),
       hold_reason: row.hold_reason, shipment_code: row.shipment_code, photos, dispute_detail: dispute, instructions, ledger };
@@ -481,6 +537,8 @@ export class PostgresSafePayRepository implements SafePayRepository {
       if (row.status !== 'preparing') throw moved();
       if (!(await client.query("SELECT 1 FROM vendo_internal.safepay_evidence WHERE deal_id=$1 AND kind='seller_item_photo'", [row.id])).rows[0])
         throw new ApiError(409, 'PHOTO_REQUIRED', 'Take a photo of the packed item first.');
+      if (!(await client.query('SELECT 1 FROM vendo_internal.safepay_payout_banks WHERE profile_id=$1', [userId])).rows[0])
+        throw new ApiError(409, 'PAYOUT_BANK_REQUIRED', 'Add the bank account you want to be paid into first.');
       if (row.delivery_scope === 'within_state') await this.createRiderJob(client, row, deliveryCode);
       await this.move(client, row, 'ready_for_collection', { id: userId, source: 'customer' }, 'seller_marked_ready');
       return this.serialize(client, row, userId);
@@ -568,10 +626,15 @@ export class PostgresSafePayRepository implements SafePayRepository {
   private async insertEvidence(client: Client, row: Row, uploaderId: string, e: Evidence) {
     if (cameraOnlyKinds.includes(e.kind) && !e.in_app_capture) throw new ApiError(400, 'CAMERA_REQUIRED', 'Take this photo with the camera in the Vendo app.');
     try {
+      // the closest-looking photo on any other deal; flagged for staff when it's within NEAR_DUPLICATE_BITS
+      const similar = e.phash ? (await client.query<{ id: string; distance: number }>(`SELECT id, bit_count((phash # $1::bigint)::bit(64))::int AS distance
+        FROM vendo_internal.safepay_evidence WHERE phash IS NOT NULL AND deal_id<>$2 ORDER BY distance, received_at LIMIT 1`, [e.phash, row.id])).rows[0] : undefined;
+      const match = similar && similar.distance <= NEAR_DUPLICATE_BITS ? similar : null;
       await client.query('SAVEPOINT evidence');
-      await client.query(`INSERT INTO vendo_internal.safepay_evidence(id,deal_id,kind,uploader_id,storage_path,mime,bytes,sha256,captured_at,capture_lat,capture_lng,device_id,in_app_capture)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-        [e.id, row.id, e.kind, uploaderId, e.storage_path, e.mime, e.bytes, e.sha256, e.captured_at, e.location?.lat ?? null, e.location?.lng ?? null, e.device_id ?? null, e.in_app_capture]);
+      await client.query(`INSERT INTO vendo_internal.safepay_evidence(id,deal_id,kind,uploader_id,storage_path,mime,bytes,sha256,captured_at,capture_lat,capture_lng,device_id,in_app_capture,phash,similar_to,similar_distance)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+        [e.id, row.id, e.kind, uploaderId, e.storage_path, e.mime, e.bytes, e.sha256, e.captured_at, e.location?.lat ?? null, e.location?.lng ?? null, e.device_id ?? null, e.in_app_capture,
+          e.phash ?? null, match?.id ?? null, match?.distance ?? null]);
     } catch (error) {
       if ((error as { code?: string }).code !== '23505') throw error;
       await client.query('ROLLBACK TO SAVEPOINT evidence');
@@ -635,7 +698,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
   async adminList(queue: AdminQueue, limit: number): Promise<AdminDealSummary[]> {
     const where = {
       disputes: "d.status='disputed'",
-      approvals: "EXISTS (SELECT 1 FROM vendo_internal.safepay_instructions i WHERE i.deal_id=d.id AND i.status='awaiting_approval')",
+      approvals: "EXISTS (SELECT 1 FROM vendo_internal.safepay_instructions i WHERE i.deal_id=d.id AND i.status IN ('awaiting_approval','failed'))",
       holds: 'd.hold_reason IS NOT NULL',
       active: `d.status NOT IN ('${CLOSED.join("','")}')`,
       all: 'true',
@@ -643,7 +706,8 @@ export class PostgresSafePayRepository implements SafePayRepository {
     const { rows } = await this.pool.query(`SELECT d.*, b.name AS buyer_name, s.name AS seller_name,
         x.reason AS dispute_reason, x.opened_at AS dispute_opened_at, x.status AS dispute_status,
         (SELECT count(*) FROM vendo_internal.safepay_instructions i WHERE i.deal_id=d.id AND i.status='awaiting_approval') AS awaiting,
-        (SELECT count(*) FROM vendo_internal.safepay_evidence e WHERE e.deal_id=d.id) AS photos
+        (SELECT count(*) FROM vendo_internal.safepay_evidence e WHERE e.deal_id=d.id) AS photos,
+        (SELECT count(*) FROM vendo_internal.safepay_evidence e WHERE e.deal_id=d.id AND e.similar_to IS NOT NULL) AS similar
       FROM vendo_internal.safepay_deals d
       LEFT JOIN public.profiles b ON b.id=d.buyer_id LEFT JOIN public.profiles s ON s.id=d.seller_id
       LEFT JOIN vendo_internal.safepay_disputes x ON x.deal_id=d.id
@@ -653,7 +717,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
       ref: r.ref, status: r.status, title: r.title, price_kobo: Number(r.price_kobo), buyer_pays_kobo: this.totals(r).buyer_pays_kobo,
       buyer: r.buyer_name ?? null, seller: r.seller_name ?? null, on_hold: !!r.hold_reason, delivery_scope: r.delivery_scope,
       dispute: r.dispute_reason ? { reason: r.dispute_reason, opened_at: (r.dispute_opened_at as Date).toISOString(), status: r.dispute_status } : null,
-      awaiting_approval: Number(r.awaiting), photos: Number(r.photos), updated_at: (r.updated_at as Date).toISOString(),
+      awaiting_approval: Number(r.awaiting), photos: Number(r.photos), similar_photos: Number(r.similar), updated_at: (r.updated_at as Date).toISOString(),
     }));
   }
 
@@ -830,13 +894,17 @@ export class PostgresSafePayRepository implements SafePayRepository {
   async claimInstructions(limit: number) {
     const { rows } = await this.pool.query(`WITH due AS (
         SELECT i.id FROM vendo_internal.safepay_instructions i
-        WHERE i.status='approved' OR (i.status IN ('sent','unknown') AND (i.sent_at IS NULL OR i.sent_at<now()-interval '1 minute'))
+        WHERE (i.status='approved' OR (i.status IN ('sent','unknown') AND (i.sent_at IS NULL OR i.sent_at<now()-interval '1 minute')))
+          -- a release waits until the seller has a payout account
+          AND (i.kind='refund' OR EXISTS (SELECT 1 FROM vendo_internal.safepay_deals d JOIN vendo_internal.safepay_payout_banks b ON b.profile_id=d.seller_id WHERE d.id=i.deal_id))
         ORDER BY i.created_at LIMIT $1 FOR UPDATE SKIP LOCKED)
       UPDATE vendo_internal.safepay_instructions i SET attempts=i.attempts+1, sent_at=now() FROM due WHERE i.id=due.id
       RETURNING i.id, i.kind, i.amount_kobo, i.idempotency_key, i.status, i.provider_ref,
         (SELECT ref FROM vendo_internal.safepay_deals d WHERE d.id=i.deal_id) AS deal_ref,
-        (SELECT provider_id FROM vendo_internal.safepay_payments p WHERE p.deal_id=i.deal_id AND p.status='succeeded') AS payment_provider_id`, [limit]);
-    return rows.map((r) => ({ id: r.id, kind: r.kind, deal_ref: r.deal_ref, amount_kobo: Number(r.amount_kobo), idempotency_key: r.idempotency_key, status: r.status, provider_ref: r.provider_ref, payment_provider_id: r.payment_provider_id ?? '' }));
+        (SELECT provider_id FROM vendo_internal.safepay_payments p WHERE p.deal_id=i.deal_id AND p.status='succeeded') AS payment_provider_id,
+        (SELECT b.recipient_code FROM vendo_internal.safepay_deals d JOIN vendo_internal.safepay_payout_banks b ON b.profile_id=d.seller_id WHERE d.id=i.deal_id) AS recipient_code`, [limit]);
+    return rows.map((r) => ({ id: r.id, kind: r.kind, deal_ref: r.deal_ref, amount_kobo: Number(r.amount_kobo), idempotency_key: r.idempotency_key, status: r.status, provider_ref: r.provider_ref,
+      payment_provider_id: r.payment_provider_id ?? '', recipient_code: r.recipient_code ?? null }));
   }
 
   /** Records what the provider said. Money is only booked out when the provider confirms. */

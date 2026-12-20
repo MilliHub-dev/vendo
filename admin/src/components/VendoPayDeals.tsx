@@ -15,12 +15,14 @@ type Queue = "disputes" | "approvals" | "holds" | "active" | "all";
 type Summary = {
   ref: string; status: string; title: string; price_kobo: number; buyer_pays_kobo: number; buyer: string | null; seller: string | null;
   on_hold: boolean; delivery_scope: "within_state" | "interstate"; dispute: { reason: string; opened_at: string; status: string } | null;
-  awaiting_approval: number; photos: number; updated_at: string;
+  awaiting_approval: number; photos: number; similar_photos: number; updated_at: string;
 };
 type Person = { id: string; name: string; phone: string } | null;
 type Photo = {
   id: string; kind: string; by: "buyer" | "seller" | "rider" | "staff"; by_name: string | null; captured_at: string; received_at: string;
   in_app_capture: boolean; location: { lat: number; lng: number } | null; bytes: number; deleted: boolean;
+  /** the closest-looking photo on another deal, when it's close enough to be the same picture re-used */
+  similar_to: { evidence_id: string; deal_ref: string; kind: string; distance: number } | null;
 };
 type Instruction = { id: string; kind: "release" | "refund"; amount_kobo: number; status: string; reason: string; requested_by: string | null; approved_by: string | null; created_at: string };
 type Place = { city: string; address: string | null; note: string | null };
@@ -58,6 +60,9 @@ const photoStages: { kind: string; label: string }[] = [
   { kind: "buyer_unboxing", label: "Buyer: what arrived" },
   { kind: "other", label: "Extra photos" },
 ];
+const similarWhat: Record<string, string> = {
+  seller_item_photo: "the seller’s packed-item photo", rider_coded_photo: "the rider’s pickup photo", delivery_photo: "the rider’s handover photo", buyer_unboxing: "the buyer’s photo", other: "a photo",
+};
 const tone = (status: string) => (status === "disputed" ? "danger" : ["settled", "refunded"].includes(status) ? "success" : ["cancelled", "expired"].includes(status) ? undefined : "primary");
 const label = (status: string) => statusLabel[status] ?? status;
 const eventText = (reason: string) => reason.replaceAll("_", " ").replace(":", ": ");
@@ -74,7 +79,7 @@ export function VendoPayDeals() {
     <div className="stack">
       <p className="muted page-intro">
         Vendo Pay deals that need a person: disputes to decide, releases and refunds waiting for a second admin, and deals on hold. Every photo you open is recorded. Set delivery prices between
-        cities under <Link href="/vendo-pay/prices/">Interstate prices</Link>.
+        cities under <Link href="/vendo-pay/prices/">Interstate prices</Link>, and the Vendo Pay fee and deal limits under <Link href="/vendo-pay/settings/">Fee and limits</Link>.
       </p>
       <section className="card filters">
         <div className="segmented" role="tablist" aria-label="Queue">
@@ -134,6 +139,7 @@ export function VendoPayDeals() {
                       <Badge tone={tone(d.status)}>{label(d.status)}</Badge> {d.dispute && d.status === "disputed" ? <span className="muted">{reasonLabel[d.dispute.reason] ?? d.dispute.reason}</span> : null}
                       {d.on_hold ? <> <Badge tone="warning">On hold</Badge></> : null}
                       {d.awaiting_approval ? <> <Badge tone="warning">{d.awaiting_approval} to approve</Badge></> : null}
+                      {d.similar_photos ? <> <Badge tone="danger">Re-used photo?</Badge></> : null}
                     </td>
                     <td>{d.photos}</td>
                     <td className="muted">{formatDateTime(d.dispute && queue === "disputes" ? d.dispute.opened_at : d.updated_at)}</td>
@@ -262,12 +268,19 @@ function DealPanel({ ref_, onClose }: { ref_: string; onClose: () => void }) {
                     <Button size="sm" loading={act.isPending} onClick={() => act.mutate({ path: `instructions/${i.id}/approve` })}>
                       Approve
                     </Button>
+                  ) : i.status === "failed" && !d.instructions.some((o) => o.kind === i.kind && o.created_at > i.created_at) ? (
+                    <span className="row">
+                      <Badge tone="danger">failed</Badge>
+                      <Button size="sm" variant="secondary" loading={act.isPending} onClick={() => act.mutate({ path: `instructions/${i.id}/retry` })}>
+                        Retry
+                      </Button>
+                    </span>
                   ) : (
                     <Badge tone={i.status === "confirmed" ? "success" : i.status === "failed" ? "danger" : undefined}>{i.status.replaceAll("_", " ")}</Badge>
                   )}
                 </div>
               ))}
-              <p className="muted">You can’t approve a release or refund you asked for yourself.</p>
+              <p className="muted">You can’t approve a release or refund you asked for yourself. A failed one can be retried; a different admin then approves it again.</p>
             </section>
           ) : null}
 
@@ -463,6 +476,11 @@ function Photos({ photos }: { photos: Photo[] }) {
                   {p.by_name ?? p.by} · {formatDateTime(p.captured_at)}
                   {!p.in_app_capture ? " · from gallery" : ""}
                   {failed[p.id] ? <span className="text-danger"> · {failed[p.id]}</span> : null}
+                  {p.similar_to ? (
+                    <span className="text-danger" style={{ display: "block" }}>
+                      Looks like {similarWhat[p.similar_to.kind] ?? "a photo"} on deal {p.similar_to.deal_ref}
+                    </span>
+                  ) : null}
                 </figcaption>
               </figure>
             ))}

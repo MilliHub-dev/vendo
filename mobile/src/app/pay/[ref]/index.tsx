@@ -4,8 +4,8 @@ import { Bike, Camera, Clock, Copy, Fingerprint, Lock, Phone, Share2 } from 'luc
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Share, StyleSheet, View } from 'react-native';
 
-import { SAFEPAY_PREVIEW, simulateLabel, useAcceptDelivery, useCancelDeal, useDeal, useNewInvite, usePayDeal, useSellerAcknowledge, useSimulateNext, useAddPhoto, useMarkReady, usePhotoUrl, type Deal, type PayChannel } from '@/api/safepay';
-import { EvidenceRow, firstName, localPhone, Milestones, MoneyBreakdown, PreviewNotice, SimulateCard } from '@/components/safepay';
+import { useAcceptDelivery, useCancelDeal, useDeal, useNewInvite, usePayDeal, usePayoutBank, useSellerAcknowledge, useAddPhoto, useMarkReady, usePhotoUrl, type Deal, type PayChannel } from '@/api/safepay';
+import { EvidenceRow, firstName, localPhone, Milestones, MoneyBreakdown } from '@/components/safepay';
 import { Badge, Button, Card, IconButton, OptionRow, Row, Screen, SectionHeader, Sheet, Text, Thumb } from '@/components/ui';
 import { formatDateTime } from '@/lib/dates';
 import { formatNaira } from '@/lib/money';
@@ -26,12 +26,12 @@ export default function DealScreen() {
   const ack = useSellerAcknowledge();
   const addPhoto = useAddPhoto();
   const markReady = useMarkReady();
+  const payoutBank = usePayoutBank();
   const [capturing, setCapturing] = useState(false);
   const [captureError, setCaptureError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const accept = useAcceptDelivery();
   const cancel = useCancelDeal();
-  const simulate = useSimulateNext();
   const reinvite = useNewInvite();
   const [paying, setPaying] = useState(false);
   const [channel, setChannel] = useState<PayChannel>('transfer');
@@ -44,8 +44,7 @@ export default function DealScreen() {
   const buyer = deal.role === 'buyer';
   const other = firstName(deal.counterparty.name);
   const totals = totalsOf(deal);
-  const sim = SAFEPAY_PREVIEW ? simulateLabel(deal) : null;
-  const error = captureError ?? [pay, ack, markReady, accept, cancel, simulate, reinvite].find((m) => m.isError)?.error?.message;
+  const error = captureError ?? [pay, ack, markReady, accept, cancel, reinvite].find((m) => m.isError)?.error?.message;
   const sellerPhotos = deal.evidence.filter((e) => e.kind === 'seller_item_photo').length;
   const shoot = async () => {
     setCaptureError(null);
@@ -66,6 +65,9 @@ export default function DealScreen() {
     if (!buyer && deal.status === 'funded') return <Button title="I’m packing the item" loading={ack.isPending} onPress={() => ack.mutate(deal.ref)} />;
     if (!buyer && deal.status === 'preparing' && !sellerPhotos)
       return <Button title="Take packed-item photo" icon={<Camera size={18} color={colors.onPrimary} />} onPress={() => setCamera(true)} />;
+    // Vendo needs somewhere to pay the seller before the item goes out
+    if (!buyer && deal.status === 'preparing' && payoutBank.isSuccess && !payoutBank.data)
+      return <Button title="Add your payout account" onPress={() => router.push('/pay/payout')} />;
     if (!buyer && deal.status === 'preparing')
       return (
         <View style={styles.footerRow}>
@@ -122,8 +124,6 @@ export default function DealScreen() {
         </View>
       </View>
 
-      {SAFEPAY_PREVIEW ? <PreviewNotice /> : null}
-
       <Milestones deal={deal} />
 
       <View style={[styles.next, { backgroundColor: colors.primarySoft }]}>
@@ -148,7 +148,6 @@ export default function DealScreen() {
       </View>
 
       {error ? <Text color="danger">{error}</Text> : null}
-      {sim ? <SimulateCard label={sim} loading={simulate.isPending} onPress={() => simulate.mutate(deal.ref)} /> : null}
 
       {deal.status === 'awaiting_counterparty' && deal.invite ? (
         <Card>
@@ -372,13 +371,12 @@ function PhotoSheet({ dealRef, evidenceId, onClose }: { dealRef: string; evidenc
       ) : url.data ? (
         <Image source={{ uri: url.data }} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 12, backgroundColor: colors.surfaceAlt }} contentFit="contain" accessibilityLabel="Deal photo" />
       ) : (
-        <Text color="muted">This is a sample photo in the preview, so there’s nothing to show.</Text>
+        <Text color="muted">This photo isn’t available.</Text>
       )}
     </Sheet>
   );
 }
 
-/** Preview stand-in for the buyer's delivery code, which the server will issue. */
 
 /** Re-renders every 30 s while a countdown is on screen. */
 function useNow(active: boolean) {

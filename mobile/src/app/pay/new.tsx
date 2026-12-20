@@ -3,14 +3,14 @@ import { CircleDot, MapPin } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { SAFEPAY_PREVIEW, useCreateDeal, useDeliveryQuote, type DealCategory, type DealRole, type FeePayer } from '@/api/safepay';
+import { useCreateDeal, useSafePaySettings, useDeliveryQuote, type DealCategory, type DealRole, type FeePayer } from '@/api/safepay';
 import type { Place } from '@/api/types';
-import { MoneyBreakdown, Pill, PreviewNotice, TermsList, termsPoints, type MoneyTerms } from '@/components/safepay';
+import { MoneyBreakdown, Pill, TermsList, termsPoints, type MoneyTerms } from '@/components/safepay';
 import { AddressSheet } from '@/components/sheets';
 import { Button, Card, Chip, Input, Screen, Segmented, Sheet, Text } from '@/components/ui';
 import { formatNaira } from '@/lib/money';
 import { normalisePhone } from '@/lib/phone';
-import { categories, dealFee, feePayerLabels, inspectionOptions, MAX_PRICE_KOBO, MIN_PRICE_KOBO, totalsOf } from '@/lib/safepay';
+import { categories, dealFee, feePayerLabels, totalsOf } from '@/lib/safepay';
 import { spacing, useTheme } from '@/theme';
 
 /** Start a deal: what it is, the price, who the other person is, delivery, then review and agree to the terms. */
@@ -18,6 +18,8 @@ export default function NewDealScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const create = useCreateDeal();
+  const settings = useSafePaySettings();
+  const rules = settings.data;
 
   const [role, setRole] = useState<DealRole>('seller');
   const [category, setCategory] = useState<DealCategory>('electronics');
@@ -30,13 +32,16 @@ export default function NewDealScreen() {
   const [dropoff, setDropoff] = useState<Place | null>(null);
   const [addressSheet, setAddressSheet] = useState<'pickup' | 'dropoff' | null>(null);
   const [deliveryPaidBy, setDeliveryPaidBy] = useState<FeePayer>('buyer');
-  const [inspectionHours, setInspectionHours] = useState(48);
+  const [pickedHours, setInspectionHours] = useState<number | null>(null);
+  // Vendo sets the choices; 48 hours if offered, otherwise the first one
+  const hoursOffered = rules?.inspectionHours ?? [];
+  const inspectionHours = pickedHours && hoursOffered.includes(pickedHours) ? pickedHours : hoursOffered.includes(48) ? 48 : (hoursOffered[0] ?? 48);
   const [feePaidBy, setFeePaidBy] = useState<FeePayer>('buyer');
   const [touched, setTouched] = useState(false);
   const [reviewing, setReviewing] = useState(false);
 
   const priceKobo = (Number(price.replace(/\D/g, '')) || 0) * 100;
-  const feeKobo = dealFee(priceKobo);
+  const feeKobo = rules ? dealFee(priceKobo, rules) : 0;
   const otherPhone = normalisePhone(phone);
   const other = role === 'seller' ? 'buyer' : 'seller';
   const quote = useDeliveryQuote(pickup, dropoff);
@@ -50,7 +55,8 @@ export default function NewDealScreen() {
   const errors = {
     title: title.trim().length < 3 ? 'Say what the item is' : null,
     description: description.trim().length < 10 ? 'Describe it so you both agree on what’s being sold (condition, size, colour…)' : null,
-    price: priceKobo < MIN_PRICE_KOBO ? `The lowest price is ${formatNaira(MIN_PRICE_KOBO)}` : priceKobo > MAX_PRICE_KOBO ? `During the pilot the highest price is ${formatNaira(MAX_PRICE_KOBO)}` : null,
+    rules: !rules ? (settings.isError ? settings.error.message : 'Loading the Vendo Pay fee…') : null,
+    price: !rules ? null : priceKobo < rules.minPriceKobo ? `The lowest price is ${formatNaira(rules.minPriceKobo)}` : priceKobo > rules.maxPriceKobo ? `The highest price is ${formatNaira(rules.maxPriceKobo)}` : null,
     name: name.trim().length < 2 ? `Enter the ${other}’s name` : null,
     phone: !otherPhone ? 'Enter a valid Nigerian phone number' : null,
     pickup: !pickup ? 'Where should the rider pick it up?' : null,
@@ -97,8 +103,6 @@ export default function NewDealScreen() {
 
   return (
     <Screen footer={<Button title="Review terms" onPress={review} />}>
-      {SAFEPAY_PREVIEW ? <PreviewNotice /> : null}
-
       <Text variant="heading">I’m…</Text>
       <Segmented
         options={[
@@ -166,14 +170,15 @@ export default function NewDealScreen() {
 
       <Text variant="heading">Time for the buyer to check it</Text>
       <View style={styles.wrap} accessibilityRole="radiogroup">
-        {inspectionOptions.map((h) => (
+        {hoursOffered.map((h) => (
           <Pill key={h} label={`${h} hours`} selected={h === inspectionHours} onPress={() => setInspectionHours(h)} />
         ))}
       </View>
 
       <Text variant="heading">Who pays the Vendo Pay fee?</Text>
       <Segmented options={(['buyer', 'seller', 'split'] as FeePayer[]).map((v) => ({ value: v, label: feePayerLabels[v] }))} value={feePaidBy} onChange={setFeePaidBy} />
-      {priceKobo >= MIN_PRICE_KOBO ? <MoneyBreakdown terms={money} role={role} /> : null}
+      {rules && priceKobo >= rules.minPriceKobo ? <MoneyBreakdown terms={money} role={role} /> : null}
+      {err('rules') ? <Text variant="small" color="danger">{err('rules')}</Text> : null}
 
       <Sheet
         visible={reviewing}

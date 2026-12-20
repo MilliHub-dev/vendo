@@ -140,15 +140,22 @@ export interface SafePayApi {
   sellerAcknowledge(ref: string): Promise<Deal>;
   /** uploads a photo; the server checks it, fingerprints it (SHA-256) and stores the original privately */
   addPhoto(ref: string, kind: CustomerPhotoKind, photo: CapturedPhoto): Promise<Deal>;
-  /** a short-lived link to one photo; null when there's nothing to show (sample photos in the preview) */
+  /** a short-lived link to one photo */
   photoUrl(ref: string, evidenceId: string): Promise<string | null>;
   /** seller: packed, sealed and photographed */
   markReady(ref: string): Promise<Deal>;
   acceptDelivery(ref: string): Promise<Deal>;
   openDispute(ref: string, reason: DisputeReason, details: string): Promise<Deal>;
   cancel(ref: string): Promise<Deal>;
-  /** preview only: performs the step the other person, the rider or Vendo would take next */
-  simulateNext(ref: string): Promise<Deal>;
-  /** notifies when a deal changes outside a request (payment confirmed, photo checked, rider update) */
-  subscribe(listener: () => void): () => void;
+  getSettings(): Promise<SafePaySettings>;
+  /** banks a payout account can be at: Paystack's list through the server, or the bundled one */
+  listBanks(): Promise<{ code: string; name: string }[]>;
+  getPayoutBank(): Promise<PayoutBank | null>;
+  /** checked with the bank: the account name comes back from it */
+  savePayoutBank(bankCode: string, accountNumber: string): Promise<PayoutBank>;
 }
+
+/** The fee and limits Vendo sets for new deals. */
+export type SafePaySettings = { feeBps: number; feeMinKobo: Kobo; feeMaxKobo: Kobo; minPriceKobo: Kobo; maxPriceKobo: Kobo; inspectionHours: number[] };
+/** Where a seller is paid. Only the last four digits are kept. */
+export type PayoutBank = { bankCode: string; lastFour: string; accountName: string };

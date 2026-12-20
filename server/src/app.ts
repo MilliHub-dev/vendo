@@ -193,7 +193,7 @@ export async function buildApp(env: Env, dependencies: Dependencies) {
   registerOrderRoutes(app, dependencies.auth, profiles, dependencies.orders);
   registerMatchingRoutes(app, dependencies.auth, profiles, dependencies.matching, new TrackingService(dependencies.matching, dependencies.routing));
   registerPaymentRoutes(app, dependencies.auth, profiles, dependencies.payments, new PaymentService(dependencies.payments, dependencies.paymentGateway));
-  const safepay = dependencies.safepay && dependencies.safepayProvider ? new SafePayService(dependencies.safepay, dependencies.safepayProvider, dependencies.routing, dependencies.safepayStorage, env.DISPATCH_DELIVERY_CODE_SECRET, env.SAFEPAY_PHOTO_RETENTION_DAYS) : undefined;
+  const safepay = dependencies.safepay && dependencies.safepayProvider ? new SafePayService(dependencies.safepay, dependencies.safepayProvider, { routing: dependencies.routing, storage: dependencies.safepayStorage, codeSecret: env.DISPATCH_DELIVERY_CODE_SECRET, photoRetentionDays: env.SAFEPAY_PHOTO_RETENTION_DAYS, transfers: dependencies.transferGateway }) : undefined;
   registerSafePayRoutes(app, dependencies.auth, profiles, env.SAFEPAY_ENABLED === 'true', dependencies.safepay, safepay);
   await registerPaystackHook(app, env.PAYSTACK_SECRET_KEY, dependencies.payments,dependencies.finance,env.SAFEPAY_ENABLED === 'true' ? dependencies.safepay : undefined);
   await registerSmsHook(app, env.SEND_SMS_HOOK_SECRET, dependencies.sms, dependencies.deliveries, dependencies.limits);

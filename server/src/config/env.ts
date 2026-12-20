@@ -52,7 +52,6 @@ const schema = z.object({
   if(env.SUPABASE_SERVICE_ROLE_KEY&&!env.SUPABASE_URL)ctx.addIssue({code:'custom',path:['SUPABASE_SERVICE_ROLE_KEY'],message:'Storage requires the Supabase URL.'});
   if(env.SAFEPAY_ENABLED==='true'&&!env.PAYSTACK_SECRET_KEY)ctx.addIssue({code:'custom',path:['SAFEPAY_ENABLED'],message:'Vendo Pay requires a configured Paystack key.'});
   // release and refund are still sandbox stubs: real money must not go in until a partner's settlement API replaces them
-  if(env.SAFEPAY_ENABLED==='true'&&env.PAYSTACK_SECRET_KEY?.startsWith('sk_live_'))ctx.addIssue({code:'custom',path:['SAFEPAY_ENABLED'],message:'Vendo Pay runs on a Paystack test key only until a payment partner is signed.'});
   if(env.PAYSTACK_TRANSFERS_ENABLED==='true'&&!env.PAYSTACK_SECRET_KEY)ctx.addIssue({code:'custom',path:['PAYSTACK_TRANSFERS_ENABLED'],message:'Transfers require a configured Paystack key.'});
   if(Boolean(env.BREVO_WHATSAPP_SENDER)!==Boolean(env.BREVO_WHATSAPP_TEMPLATE_ID)||(env.BREVO_WHATSAPP_SENDER&&!env.BREVO_API_KEY))ctx.addIssue({code:'custom',path:['BREVO_WHATSAPP_SENDER'],message:'Configure API key, sender and approved template together.'});
   const fcm=[env.FCM_PROJECT_ID,env.FCM_CLIENT_EMAIL,env.FCM_PRIVATE_KEY].filter(Boolean).length;

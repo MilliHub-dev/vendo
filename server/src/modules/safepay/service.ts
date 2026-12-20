@@ -7,7 +7,9 @@ import type { PaymentGateway, PaymentMethod, Intent } from '../payments/schema.j
 import { deliveryFee, insidePolygon } from '../food/pricing.js';
 import { pointSchema, type Routing } from '../food/schema.js';
 import { DeliveryCodes } from '../dispatch/codes.js';
-import { EVIDENCE_MAX_BYTES, dealFee, dealTotals, paymentStartSchema, type EvidenceUpload, type RiderEvidenceUpload, type CreateDeal, type DeliveryCity, type DeliveryQuote, type Place, type SafePayProvider, type SafePayRepository } from './schema.js';
+import type { TransferGateway } from '../finance/schema.js';
+import { EVIDENCE_MAX_BYTES, dealFee, dealTotals, paymentStartSchema, type EvidenceUpload, type RiderEvidenceUpload, type CreateDeal, type DeliveryCity, type DeliveryQuote, type Place, type ProviderResult, type SafePayProvider, type SafePayRepository } from './schema.js';
+import { photoHash } from './photo-hash.js';
 
 /** how far outside a city's service area an address still counts as that city's state (straight line) */
 export const NEAREST_CITY_KM = 100;
@@ -34,13 +36,28 @@ function imageBytes(base64: string, mime: string) {
 
 export class SafePayService {
   private readonly codes: DeliveryCodes;
+  private readonly routing: Routing | undefined;
+  private readonly storage: ObjectStorage | undefined;
+  private readonly photoRetentionDays: number | undefined;
+  private readonly transfers: TransferGateway | undefined;
   /**
-   * `codeSecret` is the dispatch handover-code secret: within-state deals get a normal rider job with its code.
-   * `photoRetentionDays` deletes photo files that long after a deal closes; unset = keep everything (until the
-   * data-protection review sets the period).
+   * - `codeSecret`: the dispatch handover-code secret; within-state deals get a normal rider job with its code.
+   * - `photoRetentionDays`: photo files are deleted that long after a deal closes; unset keeps everything.
+   * - `transfers`: Paystack bank verification, used when a seller adds their payout account.
    */
-  constructor(private readonly repository: SafePayRepository, private readonly provider: SafePayProvider, private readonly routing?: Routing, private readonly storage?: ObjectStorage,
-    codeSecret?: string, private readonly photoRetentionDays?: number) { this.codes = new DeliveryCodes(codeSecret); }
+  constructor(private readonly repository: SafePayRepository, private readonly provider: SafePayProvider,
+    options: { routing?: Routing | undefined; storage?: ObjectStorage | undefined; codeSecret?: string | undefined; photoRetentionDays?: number | undefined; transfers?: TransferGateway | undefined } = {}) {
+    this.routing = options.routing; this.storage = options.storage; this.photoRetentionDays = options.photoRetentionDays; this.transfers = options.transfers;
+    this.codes = new DeliveryCodes(options.codeSecret);
+  }
+
+  /** Checks the account with the bank (Paystack resolves the name) and creates the transfer recipient. */
+  async savePayoutBank(userId: string, input: { bank_code: string; account_number: string }) {
+    if (!this.transfers?.configured) throw new ApiError(503, 'TRANSFERS_NOT_CONFIGURED', 'Bank verification isn’t available right now.');
+    const resolved = await this.transfers.resolve(input);
+    const recipient = await this.transfers.recipient(input, resolved.account_name);
+    return this.repository.savePayoutBank(userId, { bank_code: input.bank_code, last_four: input.account_number.slice(-4), account_name: resolved.account_name, recipient_code: recipient });
+  }
 
   markReady(userId: string, ref: string) { return this.repository.sellerReady(userId, ref, (orderId) => this.codes.generate(orderId)); }
 
@@ -50,10 +67,12 @@ export class SafePayService {
     const captured = Date.parse(input.captured_at), now = Date.now();
     if (captured > now + 5 * 60_000) throw new ApiError(400, 'CAPTURE_TIME_INVALID', 'The photo’s time is in the future. Check your phone’s clock.');
     if (input.in_app_capture && captured < now - 15 * 60_000) throw new ApiError(400, 'PHOTO_TOO_OLD', 'Take a new photo now; this one is too old.');
+    // decodes the photo (anything that isn't a real image is refused) and takes its visual fingerprint
+    const phash = await photoHash(data).catch(() => { throw new ApiError(400, 'INVALID_PHOTO', 'This photo couldn’t be opened. Take a new one.'); });
     const id = randomUUID(), sha256 = createHash('sha256').update(data).digest('hex');
     const path = `safepay/${ref}/${id}.${input.mime === 'image/png' ? 'png' : input.mime === 'image/webp' ? 'webp' : 'jpg'}`;
     await this.storage!.put(path, data, input.mime, true);
-    return { id, kind: input.kind, storage_path: path, mime: input.mime, bytes: data.length, sha256, captured_at: new Date(captured).toISOString(),
+    return { id, kind: input.kind, storage_path: path, mime: input.mime, bytes: data.length, sha256, phash, captured_at: new Date(captured).toISOString(),
       location: input.location, device_id: input.device_id, in_app_capture: input.in_app_capture };
   }
 
@@ -137,7 +156,7 @@ export class SafePayService {
   /** The invite code is returned once, here. Only its hash is stored. */
   async create(userId: string, input: CreateDeal) {
     const delivery = await this.quoteDelivery(input.pickup, input.dropoff);
-    if (dealTotals(input.price_kobo, dealFee(input.price_kobo), input.fee_paid_by, delivery.fee_kobo, input.delivery_paid_by).seller_gets_kobo <= 0)
+    if (dealTotals(input.price_kobo, dealFee(input.price_kobo, await this.repository.settings()), input.fee_paid_by, delivery.fee_kobo, input.delivery_paid_by).seller_gets_kobo <= 0)
       throw new ApiError(400, 'DELIVERY_EXCEEDS_PRICE', 'The seller’s share of the fees is more than the price. Let the buyer pay delivery or raise the price.');
     const invite = this.invite();
     const deal = await this.repository.create(userId, input, delivery, invite);
@@ -192,7 +211,7 @@ export class SafePayService {
         const result = ins.provider_ref && ins.status !== 'approved'
           ? { provider_ref: ins.provider_ref, status: await this.provider.fetchStatus(ins.kind, ins.provider_ref) }
           : ins.kind === 'release'
-            ? await this.provider.release({ deal_ref: ins.deal_ref, amount_kobo: ins.amount_kobo }, ins.idempotency_key)
+            ? await this.provider.release({ deal_ref: ins.deal_ref, amount_kobo: ins.amount_kobo, recipient_code: ins.recipient_code! }, ins.idempotency_key)
             : await this.provider.refund({ deal_ref: ins.deal_ref, payment_provider_id: ins.payment_provider_id, amount_kobo: ins.amount_kobo }, ins.idempotency_key);
         await this.repository.instructionSent(ins.id, result);
         if (result.status === 'confirmed') confirmed++; else sent++;
@@ -205,13 +224,24 @@ export class SafePayService {
 }
 
 /**
- * Funding through the existing Paystack gateway (test keys only until a partner is signed: see env.ts).
- * Release and refund are SANDBOX: they confirm at once and move no money, because who holds and pays out
- * the funds is still a legal and partner decision (spec 1.1 and 18). Replace them with the partner's API.
+ * Vendo Pay on Paystack. Buyers pay into Vendo's Paystack balance; sellers are paid by Paystack Transfer to their
+ * verified account; buyers are refunded with Paystack refunds against the original charge.
+ * Every call is safe to repeat: a transfer's reference is the instruction's idempotency key (Paystack refuses a second
+ * transfer with the same reference), and before refunding we look for a refund already made on that charge.
  */
-export function createSafePayProvider(gateway: PaymentGateway): SafePayProvider {
+export function createSafePayProvider(gateway: PaymentGateway, transfers: TransferGateway, secret: string): SafePayProvider {
+  const call = async (path: string, body?: unknown) => {
+    const res = await fetch(`https://api.paystack.co${path}`, { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
+      ...(body ? { body: JSON.stringify(body) } : {}), redirect: 'error', signal: AbortSignal.timeout(8000) });
+    const json = await res.json().catch(() => null) as { status?: boolean; data?: unknown } | null;
+    if (!res.ok || !json?.status) throw new ApiError(503, 'PAYMENT_PROVIDER_UNAVAILABLE', 'The payment provider is temporarily unavailable.');
+    return json.data;
+  };
+  const refundRow = z.object({ id: z.union([z.number(), z.string()]).transform(String), amount: z.number().int(), status: z.string() });
+  const refundStatus = (s: string): ProviderResult['status'] => s === 'processed' ? 'confirmed' : ['failed', 'needs-attention'].includes(s) ? 'failed' : 'pending';
+  const transferStatus = (s: string): ProviderResult['status'] => s === 'success' ? 'confirmed' : ['failed', 'reversed', 'abandoned', 'rejected', 'blocked'].includes(s) ? 'failed' : 'pending';
   return {
-    name: 'paystack-funding+sandbox-settlement',
+    name: 'paystack',
     async createIntent(intent) {
       if (gateway.configured === false) throw new ApiError(503, 'PAYMENTS_NOT_CONFIGURED', 'Payments are not configured.');
       // the shared gateway reads these fields; purpose 'safepay' travels in the metadata and is checked on verify
@@ -223,8 +253,23 @@ export function createSafePayProvider(gateway: PaymentGateway): SafePayProvider 
       const t = await gateway.verify(reference);
       return { id: t.id, reference: t.reference, status: t.status, amount: t.amount, currency: t.currency, metadata: { payment_id: t.metadata.payment_id, customer_id: t.metadata.customer_id, purpose: t.metadata.purpose } };
     },
-    async release(_input, key) { return { provider_ref: `sandbox-${key}`, status: 'confirmed' }; },
-    async refund(_input, key) { return { provider_ref: `sandbox-${key}`, status: 'confirmed' }; },
-    async fetchStatus() { return 'confirmed'; },
+    async release(input, key) {
+      if (!transfers.configured) throw new ApiError(503, 'TRANSFERS_NOT_CONFIGURED', 'Payouts are not configured.');
+      // a retry after a timeout: if Paystack already has this reference, report it instead of sending again
+      try { const sent = await transfers.verify(key); return { provider_ref: key, status: transferStatus(sent.status) }; } catch { /* not sent yet */ }
+      await transfers.submit({ amount_kobo: input.amount_kobo, recipient_code: input.recipient_code, reference: key } as unknown as Parameters<TransferGateway['submit']>[0]);
+      return { provider_ref: key, status: 'pending' };
+    },
+    async refund(input, key) {
+      const existing = z.array(refundRow).safeParse(await call(`/refund?transaction=${encodeURIComponent(input.payment_provider_id)}`));
+      const earlier = existing.success ? existing.data.find((r) => r.amount === input.amount_kobo && r.status !== 'failed') : undefined;
+      if (earlier) return { provider_ref: earlier.id, status: refundStatus(earlier.status) };
+      const made = refundRow.parse(await call('/refund', { transaction: input.payment_provider_id, amount: input.amount_kobo, merchant_note: `Vendo Pay ${input.deal_ref} (${key})` }));
+      return { provider_ref: made.id, status: refundStatus(made.status) };
+    },
+    async fetchStatus(kind, providerRef) {
+      if (kind === 'release') return transferStatus((await transfers.verify(providerRef)).status);
+      return refundStatus(refundRow.parse(await call(`/refund/${encodeURIComponent(providerRef)}`)).status);
+    },
   };
 }

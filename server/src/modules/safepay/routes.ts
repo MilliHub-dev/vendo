@@ -6,7 +6,7 @@ import { authenticate } from '../auth/routes.js';
 import type { AuthGateway } from '../auth/schema.js';
 import { methodSchema } from '../payments/schema.js';
 import { requireCompleteProfile, type ProfileService } from '../users/service.js';
-import { adminDealSummarySchema, adminQueueSchema, createDealSchema, createdDealSchema, dealSchema, evidenceUploadSchema, riderEvidenceUploadSchema, riderJobSchema, deliveryQuoteInputSchema, deliveryQuoteSchema, disputeReasonSchema, invitePreviewSchema, paymentStartSchema, type SafePayRepository } from './schema.js';
+import { adminDealSummarySchema, adminQueueSchema, payoutBankInput, payoutBankSchema, settingsSchema, createDealSchema, createdDealSchema, dealSchema, evidenceUploadSchema, riderEvidenceUploadSchema, riderJobSchema, deliveryQuoteInputSchema, deliveryQuoteSchema, disputeReasonSchema, invitePreviewSchema, paymentStartSchema, type SafePayRepository } from './schema.js';
 import { hashCode, normaliseCode, type SafePayService } from './service.js';
 
 /**
@@ -57,6 +57,12 @@ export function registerSafePayRoutes(app: FastifyInstance, auth: AuthGateway, p
     async (request) => { const c = await customer(request); return c.service.addEvidence(c.userId, request.params.ref, request.body); });
   api.post('/v1/safepay/deals/:ref/evidence/:id/view', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } }, schema: { ...tags, summary: 'A 60-second link to one photo of your deal. Every view is recorded.', params: ref.extend(evidenceId.shape), response: ok(signedUrl) } },
     async (request) => { const c = await customer(request); return c.service.viewEvidence(c.userId, request.params.id, request.params.ref); });
+  api.get('/v1/safepay/settings', { schema: { ...tags, summary: 'The fee and limits for new deals, so the app can show the same numbers the server will charge.', response: ok(settingsSchema) } },
+    async (request) => { const c = await customer(request); return c.repository.settings(); });
+  api.get('/v1/safepay/payout-bank', { schema: { ...tags, summary: 'Where you are paid as a seller, or null.', response: ok(payoutBankSchema.nullable()) } },
+    async (request) => { const c = await customer(request); return c.repository.payoutBank(c.userId); });
+  api.put('/v1/safepay/payout-bank', { config: { rateLimit: { max: 5, timeWindow: '1 hour' } }, schema: { ...tags, summary: 'Add or change your payout account. Checked with the bank first. Needed before you can mark an item ready.', body: payoutBankInput, response: ok(payoutBankSchema) } },
+    async (request) => { const c = await customer(request); return c.service.savePayoutBank(c.userId, request.body); });
   api.get('/v1/safepay/deals', { schema: { ...tags, response: ok(z.object({ items: z.array(dealSchema) })) } },
     async (request) => { const c = await customer(request); return { items: await c.repository.list(c.userId) }; });
   api.get('/v1/safepay/deals/:ref', { schema: { ...tags, params: ref, response: ok(dealSchema) } },
@@ -107,6 +113,12 @@ export function registerSafePayRoutes(app: FastifyInstance, auth: AuthGateway, p
     async (request) => { const s = await staff(request); return { items: await s.repository.interstateRates() }; });
   api.put('/v1/admin/safepay/interstate-rates', { schema: { ...admin, summary: 'Set or switch off the delivery price between two cities. Applies to deals started afterwards.', body: z.strictObject({ from_city_id: z.uuid(), to_city_id: z.uuid(), fee_kobo: z.number().int().min(10_000).max(10_000_000), is_active: z.boolean().default(true) }), response: ok(z.object({ items: z.array(rateItem) })) } },
     async (request) => { const s = await staff(request); const b = request.body; await s.repository.setInterstateRate(s.userId, b.from_city_id, b.to_city_id, b.fee_kobo, b.is_active); return { items: await s.repository.interstateRates() }; });
+  api.get('/v1/admin/safepay/settings', { schema: { ...admin, response: ok(settingsSchema) } },
+    async (request) => { const s = await staff(request); return s.repository.settings(); });
+  api.put('/v1/admin/safepay/settings', { schema: { ...admin, summary: 'Change the fee and limits. Applies to deals started afterwards; agreed deals keep their fee.', body: settingsSchema, response: ok(settingsSchema) } },
+    async (request) => { const s = await staff(request); return s.repository.saveSettings(s.userId, request.body); });
+  api.post('/v1/admin/safepay/instructions/:id/retry', { schema: { ...admin, summary: 'Ask again for a failed payout or refund. A different admin must approve it.', params: z.object({ id: z.uuid() }), response: ok(z.object({ status: z.string() })) } },
+    async (request) => { const s = await staff(request); return s.repository.retryInstruction(s.userId, request.params.id); });
   api.post('/v1/admin/safepay/instructions/:id/approve', { schema: { ...admin, summary: 'Second approval for a release or refund (not by the person who asked for it).', params: z.object({ id: z.uuid() }), response: ok(z.object({ status: z.string() })) } },
     async (request) => { const s = await staff(request); return s.repository.approveInstruction(s.userId, request.params.id); });
 }

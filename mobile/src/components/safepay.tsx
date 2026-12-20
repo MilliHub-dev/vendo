@@ -1,4 +1,4 @@
-import { Camera, Check, FlaskConical } from 'lucide-react-native';
+import { Camera, Check } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Deal, DealRole, DeliveryScope, Evidence, FeePayer } from '@/api/safepay';
@@ -6,23 +6,10 @@ import { formatNaira, type Kobo } from '@/lib/money';
 import { categoryEmoji, dealStatusLabel, dealTone, milestones, milestonesDone, routeLabel, totalsOf } from '@/lib/safepay';
 import { radius, spacing, useTheme } from '@/theme';
 
-import { Badge, Button, Card, Text, Thumb } from './ui';
+import { Badge, Card, Text, Thumb } from './ui';
 
 export const localPhone = (p: string) => p.replace(/^\+234/, '0');
 export const firstName = (name: string) => name.split(' ')[0];
-
-/** Says plainly that this is a preview on sample data. The spec forbids presenting Vendo Pay as live before the legal and partner gates clear. */
-export function PreviewNotice() {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.notice, { backgroundColor: colors.surfaceAlt, borderColor: colors.line }]}>
-      <FlaskConical size={16} color={colors.muted} />
-      <Text variant="small" color="muted" style={{ flex: 1 }}>
-        Preview with sample deals. No real money moves yet.
-      </Text>
-    </View>
-  );
-}
 
 export function DealCard({ deal, onPress }: { deal: Deal; onPress: () => void }) {
   const { buyerPays, sellerGets } = totalsOf(deal);
@@ -178,20 +165,6 @@ export function EvidenceRow({ item, onPress }: { item: Evidence; onPress?: () =>
   );
 }
 
-/** Shown only in the preview: lets you act out the step someone else would take next. */
-export function SimulateCard({ label, loading, onPress }: { label: string; loading?: boolean; onPress: () => void }) {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.simulate, { borderColor: colors.subtle }]}>
-      <Text variant="eyebrow">Preview only</Text>
-      <Text variant="small" color="muted">
-        The next step is someone else’s. Act it out to see what you’d see.
-      </Text>
-      <Button title={label} variant="secondary" loading={loading} onPress={onPress} />
-    </View>
-  );
-}
-
 export function Pill({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   return (
@@ -204,7 +177,6 @@ export function Pill({ label, selected, onPress }: { label: string; selected: bo
 }
 
 const styles = StyleSheet.create({
-  notice: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, borderWidth: 1 },
   dealCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   milestones: { flexDirection: 'row' },
   milestone: { flex: 1, gap: 6 },
@@ -218,6 +190,5 @@ const styles = StyleSheet.create({
   pointNum: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   evidence: { flexDirection: 'row', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1 },
   photo: { width: 64, height: 64, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  simulate: { gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1.5, borderStyle: 'dashed' },
   pill: { minHeight: 40, paddingHorizontal: spacing.lg, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

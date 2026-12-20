@@ -3,11 +3,16 @@
  * into the app's Deal shape. Only the server decides that money moved; this client never assumes it.
  */
 import { ApiError, idempotencyKey, request } from '@/api/http/request';
+import { banks } from '@/lib/banks';
 import { openPaymentPage } from '@/lib/pay';
 
 import type { Place } from '@/api/types';
 
-import type { CreateDealRequest, Deal, DealCategory, DealEvent, DealRole, DealStatus, Delivery, DeliveryScope, DisputeReason, Evidence, EvidenceKind, FeePayer, InvitePreview, PayChannel, SafePayApi } from './types';
+import type { CreateDealRequest, Deal, DealCategory, DealEvent, DealRole, DealStatus, Delivery, DeliveryScope, DisputeReason, Evidence, EvidenceKind, FeePayer, InvitePreview, PayChannel, PayoutBank, SafePayApi } from './types';
+
+type SSettings = { fee_bps: number; fee_min_kobo: number; fee_max_kobo: number; min_price_kobo: number; max_price_kobo: number; inspection_hours: number[] };
+type SBank = { bank_code: string; last_four: string; account_name: string };
+const toBank = (b: SBank): PayoutBank => ({ bankCode: b.bank_code, lastFour: b.last_four, accountName: b.account_name });
 
 type SPlace = { city: string; address: string | null; note: string | null };
 type SDelivery = { scope: DeliveryScope; fee_kobo: number; paid_by: FeePayer; distance_m: number | null; pickup: SPlace; dropoff: SPlace };
@@ -174,9 +179,19 @@ export const httpSafePay: SafePayApi = {
   acceptDelivery: (ref) => action(ref, 'accept-delivery'),
   openDispute: (ref, reason, details) => action(ref, 'dispute', { reason, details }),
   cancel: (ref) => action(ref, 'cancel'),
-  async simulateNext() {
-    throw new ApiError('NOT_AVAILABLE', 'Only available in the preview.');
+  async getSettings() {
+    const s = await request<SSettings>('GET', '/v1/safepay/settings');
+    return { feeBps: s.fee_bps, feeMinKobo: s.fee_min_kobo, feeMaxKobo: s.fee_max_kobo, minPriceKobo: s.min_price_kobo, maxPriceKobo: s.max_price_kobo, inspectionHours: s.inspection_hours };
   },
-  // the live app checks again while a deal is waiting on the provider (see useDeal)
-  subscribe: () => () => {},
+  async listBanks() {
+    const live = await request<{ items: { code: string; name: string }[] }>('GET', '/v1/payout-banks').catch(() => null);
+    return live?.items.length ? live.items : banks;
+  },
+  async getPayoutBank() {
+    const b = await request<SBank | null>('GET', '/v1/safepay/payout-bank');
+    return b ? toBank(b) : null;
+  },
+  async savePayoutBank(bankCode, accountNumber) {
+    return toBank(await request<SBank>('PUT', '/v1/safepay/payout-bank', { body: { bank_code: bankCode, account_number: accountNumber } }));
+  },
 };

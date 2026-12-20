@@ -67,13 +67,26 @@ export const evidenceViewSchema = z.object({
 });
 export type DealRole = z.infer<typeof roleSchema>;
 
-export const MIN_PRICE_KOBO = 100_000;
-export const MAX_PRICE_KOBO = 50_000_000;
-/**
- * PLACEHOLDER pricing (spec section 18 leaves fees to management): 1.5%, at least ₦100, at most ₦2,000.
- * Kept identical to the app's preview so the numbers match. Change both together.
- */
-export function dealFee(priceKobo: number) { return Math.min(200_000, Math.max(10_000, Math.round(priceKobo * 0.015))); }
+/** The fee and limits for new deals. Admins change them (`safepay_settings`); a deal keeps the fee it was agreed with. */
+export const settingsSchema = z.strictObject({
+  fee_bps: z.number().int().min(0).max(2000),
+  fee_min_kobo: z.number().int().min(0).max(100_000_000),
+  fee_max_kobo: z.number().int().min(0).max(100_000_000),
+  min_price_kobo: z.number().int().min(10_000).max(10_000_000_000),
+  max_price_kobo: z.number().int().min(10_000).max(10_000_000_000),
+  inspection_hours: z.array(z.number().int().min(1).max(336)).min(1).max(5),
+}).refine((v) => v.fee_min_kobo <= v.fee_max_kobo, { message: 'The minimum fee can’t be more than the maximum.', path: ['fee_min_kobo'] })
+  .refine((v) => v.min_price_kobo <= v.max_price_kobo, { message: 'The smallest deal can’t be more than the largest.', path: ['min_price_kobo'] })
+  .refine((v) => new Set(v.inspection_hours).size === v.inspection_hours.length, { message: 'Each checking time once.', path: ['inspection_hours'] });
+export type SafePaySettings = z.infer<typeof settingsSchema>;
+export const DEFAULT_SETTINGS: SafePaySettings = { fee_bps: 150, fee_min_kobo: 10_000, fee_max_kobo: 200_000, min_price_kobo: 100_000, max_price_kobo: 50_000_000, inspection_hours: [24, 48, 72] };
+/** The Vendo Pay fee for a price: `fee_bps` of it, kept between the minimum and maximum fee. */
+export function dealFee(priceKobo: number, s: Pick<SafePaySettings, 'fee_bps' | 'fee_min_kobo' | 'fee_max_kobo'> = DEFAULT_SETTINGS) {
+  return Math.min(s.fee_max_kobo, Math.max(s.fee_min_kobo, Math.round(priceKobo * s.fee_bps / 10_000)));
+}
+/** Where a seller is paid, as they see it. */
+export const payoutBankSchema = z.object({ bank_code: z.string(), last_four: z.string(), account_name: z.string(), updated_at: z.string() });
+export const payoutBankInput = z.strictObject({ bank_code: z.string().regex(/^\d{3,12}$/), account_number: z.string().regex(/^\d{10}$/) });
 export const buyerShare = (amount: number, paidBy: FeePayer) => paidBy === 'buyer' ? amount : paidBy === 'split' ? Math.ceil(amount / 2) : 0;
 /** What the buyer pays and the seller receives. Vendo keeps the rest: the Vendo Pay fee plus the delivery fee. */
 export function dealTotals(priceKobo: number, feeKobo: number, feePaidBy: FeePayer, deliveryKobo = 0, deliveryPaidBy: FeePayer = 'buyer') {
@@ -105,9 +118,10 @@ export type DeliveryQuote = z.infer<typeof deliveryQuoteSchema>;
 export const createDealSchema = z.strictObject({
   role: roleSchema,
   item: z.strictObject({ title: text(3, 80), description: text(10, 500), category: categorySchema }),
-  price_kobo: z.number().int().min(MIN_PRICE_KOBO).max(MAX_PRICE_KOBO),
+  // checked against the admin-set limits when the deal is created
+  price_kobo: z.number().int().min(10_000).max(10_000_000_000),
   fee_paid_by: feePayerSchema,
-  inspection_hours: z.union([z.literal(24), z.literal(48), z.literal(72)]),
+  inspection_hours: z.number().int().min(1).max(336),
   counterparty: z.strictObject({ name: text(2, 60), phone }),
   pickup: placeSchema,
   dropoff: placeSchema,
@@ -191,7 +205,7 @@ export interface SafePayProvider {
   readonly name: string;
   createIntent(intent: SafePayIntent): Promise<{ reference: string; authorization_url: string; access_code: string }>;
   verifyCharge(reference: string): Promise<ProviderCharge>;
-  release(input: { deal_ref: string; amount_kobo: number }, idempotencyKey: string): Promise<ProviderResult>;
+  release(input: { deal_ref: string; amount_kobo: number; recipient_code: string }, idempotencyKey: string): Promise<ProviderResult>;
   refund(input: { deal_ref: string; payment_provider_id: string; amount_kobo: number }, idempotencyKey: string): Promise<ProviderResult>;
   fetchStatus(kind: 'release'|'refund', providerRef: string): Promise<ProviderResult['status']>;
 }
@@ -206,19 +220,27 @@ export const adminDealSummarySchema = z.object({
   ref: z.string(), status: z.enum(statuses), title: z.string(), price_kobo: z.number().int(), buyer_pays_kobo: z.number().int(),
   buyer: z.string().nullable(), seller: z.string().nullable(), on_hold: z.boolean(), delivery_scope: z.enum(['within_state','interstate']),
   dispute: z.object({ reason: z.string(), opened_at: z.string(), status: z.string() }).nullable(),
-  awaiting_approval: z.number().int(), photos: z.number().int(), updated_at: z.string(),
+  awaiting_approval: z.number().int(), photos: z.number().int(),
+  /** photos that look like one on another deal */
+  similar_photos: z.number().int(), updated_at: z.string(),
 });
 export type AdminDealSummary = z.infer<typeof adminDealSummarySchema>;
 
 export interface SafePayRepository {
   create(userId: string, input: CreateDeal, delivery: DeliveryQuote, invite: { codeHash: string; expiresAt: Date }): Promise<Deal>;
+  settings(): Promise<SafePaySettings>;
+  saveSettings(adminId: string, settings: SafePaySettings): Promise<SafePaySettings>;
+  payoutBank(userId: string): Promise<z.infer<typeof payoutBankSchema> | null>;
+  savePayoutBank(userId: string, bank: { bank_code: string; last_four: string; account_name: string; recipient_code: string }): Promise<z.infer<typeof payoutBankSchema>>;
+  /** a failed release or refund goes back to a second admin as a new instruction */
+  retryInstruction(adminId: string, id: string): Promise<{ status: string }>;
   /** active cities with what delivery pricing needs */
   deliveryCities(): Promise<DeliveryCity[]>;
   interstateRate(a: string, b: string): Promise<number | null>;
   interstateRates(): Promise<{ id: string; from_city: { id: string; name: string }; to_city: { id: string; name: string }; fee_kobo: number; is_active: boolean; updated_at: string }[]>;
   /** checks the deal state, role and limits before any bytes are stored */
   evidenceAllowed(userId: string, ref: string, kind: EvidenceKind): Promise<void>;
-  addEvidence(userId: string, ref: string, row: { id: string; kind: EvidenceKind; storage_path: string; mime: string; bytes: number; sha256: string; captured_at: string; location?: { lat: number; lng: number } | undefined; device_id?: string | undefined; in_app_capture: boolean }): Promise<Deal>;
+  addEvidence(userId: string, ref: string, row: { id: string; kind: EvidenceKind; storage_path: string; mime: string; bytes: number; sha256: string; phash?: string | null; captured_at: string; location?: { lat: number; lng: number } | undefined; device_id?: string | undefined; in_app_capture: boolean }): Promise<Deal>;
   /** the storage path to sign, after checking the viewer may see it; records the view */
   evidenceForViewer(viewerId: string, evidenceId: string, ref: string | null): Promise<{ storage_path: string }>;
   setInterstateRate(adminId: string, fromCityId: string, toCityId: string, feeKobo: number, active: boolean): Promise<void>;
@@ -241,7 +263,7 @@ export interface SafePayRepository {
   riderJob(riderId: string, orderId: string): Promise<RiderJob | null>;
   /** checks the rider and the job's stage before any bytes are stored; returns the deal ref */
   riderEvidenceAllowed(riderId: string, orderId: string, kind: RiderEvidenceUpload['kind']): Promise<string>;
-  addRiderEvidence(riderId: string, orderId: string, row: { id: string; kind: EvidenceKind; storage_path: string; mime: string; bytes: number; sha256: string; captured_at: string; location?: { lat: number; lng: number } | undefined; device_id?: string | undefined; in_app_capture: boolean }): Promise<RiderJob>;
+  addRiderEvidence(riderId: string, orderId: string, row: { id: string; kind: EvidenceKind; storage_path: string; mime: string; bytes: number; sha256: string; phash?: string | null; captured_at: string; location?: { lat: number; lng: number } | undefined; device_id?: string | undefined; in_app_capture: boolean }): Promise<RiderJob>;
   /** worker: move deals along as their rider job is picked up and delivered; hold them if the job fails */
   syncRiderJobs(limit: number): Promise<{ collected: number; delivered: number; held: number }>;
   /** worker: photos whose deal closed more than `days` ago and whose file is still stored */
@@ -257,6 +279,6 @@ export interface SafePayRepository {
   approveInstruction(adminId: string, id: string): Promise<{ status: string }>;
   /** worker: expire invites, auto-release after inspection, and revert abandoned payments */
   sweep(now: Date, limit: number): Promise<{ expired: number; auto_released: number; payments_reverted: number }>;
-  claimInstructions(limit: number): Promise<{ id: string; kind: 'release'|'refund'; deal_ref: string; amount_kobo: number; idempotency_key: string; status: string; provider_ref: string|null; payment_provider_id: string }[]>;
+  claimInstructions(limit: number): Promise<{ id: string; kind: 'release'|'refund'; deal_ref: string; amount_kobo: number; idempotency_key: string; status: string; provider_ref: string|null; payment_provider_id: string; recipient_code: string | null }[]>;
   instructionSent(id: string, result: ProviderResult | 'unknown'): Promise<void>;
 }

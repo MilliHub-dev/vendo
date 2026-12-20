@@ -2,8 +2,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Fingerprint } from 'lucide-react-native';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { SAFEPAY_PREVIEW, useAcceptInvite, useInvite } from '@/api/safepay';
-import { firstName, MoneyBreakdown, PreviewNotice, TermsList, termsPoints } from '@/components/safepay';
+import { useAcceptInvite, useInvite } from '@/api/safepay';
+import { firstName, MoneyBreakdown, TermsList, termsPoints } from '@/components/safepay';
 import { Button, Card, Screen, Text, Thumb } from '@/components/ui';
 import { categoryEmoji } from '@/lib/safepay';
 import { spacing, useTheme } from '@/theme';
@@ -37,7 +37,6 @@ export default function InviteScreen() {
           <Button title="Accept terms" loading={accept.isPending} onPress={() => accept.mutate({ code, hash: inv.terms.hash }, { onSuccess: (d) => router.replace({ pathname: '/pay/[ref]', params: { ref: d.ref } }) })} />
         </View>
       }>
-      {SAFEPAY_PREVIEW ? <PreviewNotice /> : null}
       <Text variant="title">
         {inv.from.name} wants to {inv.yourRole === 'buyer' ? 'sell you' : 'buy'} this with Vendo Pay
       </Text>
