@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Bell, CalendarClock, CheckCircle2, MapPinned, ShieldCheck, Wallet } from "lucide-react";
+import { Bell, CalendarClock, HandCoins, CheckCircle2, MapPinned, ShieldCheck, Wallet } from "lucide-react";
 import { PhoneMockup } from "@/components/PhoneMockup";
 import { StoreBadges } from "@/components/StoreBadges";
 import { WhatsAppIcon } from "@/components/BrandIcons";
@@ -20,6 +20,7 @@ const features = [
   { icon: Wallet, title: "Vendo Wallet", text: "Top up by card, bank transfer or USSD via Paystack." },
   { icon: CalendarClock, title: "Schedule ahead", text: "Book a pickup for later — we remind you 30 minutes before." },
   { icon: Bell, title: "Instant updates", text: "Push alerts at every step, plus optional WhatsApp confirmations." },
+  { icon: HandCoins, title: "Vendo Pay", text: "Buy and sell safely: the payment is held until the item is delivered and checked." },
 ];
 
 export default function DownloadPage() {
@@ -50,7 +51,7 @@ export default function DownloadPage() {
               <h2 className="h-2">Everything in One Place.</h2>
             </div>
           </div>
-          <div className="card-grid card-grid--3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+          <div className="card-grid card-grid--3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))" }}>
             {features.map((f) => (
               <div key={f.title} className="feature">
                 <span className="feature__icon"><f.icon /></span>
@@ -73,6 +74,7 @@ export default function DownloadPage() {
               <li><CheckCircle2 /> Send documents and parcels by bike</li>
               <li><CheckCircle2 /> Pay with wallet, card or transfer</li>
               <li><CheckCircle2 /> Track, rate and re-order</li>
+              <li><CheckCircle2 /> Buy and sell safely with Vendo Pay</li>
             </ul>
             <StoreBadges />
           </div>

@@ -1,4 +1,4 @@
-import { homeFaqs, joinFaqs } from "./faq";
+import { homeFaqs, joinFaqs, payFaqs } from "./faq";
 import { site } from "./site";
 
 // llms.txt (https://llmstxt.org): a plain, factual summary for AI assistants and answer engines.
@@ -14,7 +14,8 @@ Vendo offers two services — food delivery (Food Court) and same-day motorcycle
 
 ## Key facts
 - Company: ${site.legalName}, a Nigerian delivery and logistics company
-- Services: food delivery from local vendors; same-day bike dispatch; scheduled deliveries; business delivery
+- Services: food delivery from local vendors; same-day bike dispatch; scheduled deliveries; business delivery; Vendo Pay (held payments with delivery between a buyer and a seller)
+- Vendors: sign up at ${site.vendorPortal}
 - Cities: ${cities}
 - Pricing: by distance and package size (document, small parcel, large parcel); price shown before booking
 - Delivery confirmation: one-time delivery code for dispatch orders
@@ -26,6 +27,7 @@ Vendo offers two services — food delivery (Food Court) and same-day motorcycle
 - [About Vendo](${u("/about/")}): mission, vision, values, cities served
 - [Join Us](${u("/join/")}): become a rider, sell as a vendor, or own a Vendo commercial motorcycle (fuel or electric)
 - [Contact](${u("/contact/")}): WhatsApp, phone, email, office address and map
+- [Vendo Pay](${u("/vendo-pay/")}): buy and sell safely between two people; the buyer's payment is held until a Vendo rider delivers the item and the buyer checks it
 - [Download](${u("/download/")}): the Vendo app on the App Store and Google Play
 - [Careers](${u("/careers/")}): teams Vendo hires for
 
@@ -44,6 +46,9 @@ ${qa(homeFaqs)}
 
 ## Frequently asked questions — riders, vendors and bike owners
 ${qa(joinFaqs)}
+
+## Frequently asked questions — Vendo Pay
+${qa(payFaqs)}
 
 ## How a delivery works
 1. Book: say what to deliver and where; see the price before you confirm.

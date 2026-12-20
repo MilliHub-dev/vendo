@@ -39,6 +39,10 @@ export const homeFaqs: Faq[] = [
     q: "How do I pay?",
     a: "Payments are processed securely by Paystack: card, bank transfer or USSD, plus a Vendo Wallet you can top up in the app. For WhatsApp bookings our team confirms the payment options with you.",
   },
+  {
+    q: "Can Vendo deliver something I bought from someone online?",
+    a: "Yes, with Vendo Pay. The buyer pays Vendo, a Vendo rider picks the item up from the seller and delivers it, and the seller is paid only after the buyer has checked it. Start a deal in the Vendo app; see vendoltd.com/vendo-pay for how it works.",
+  },
 ];
 
 export const joinFaqs: Faq[] = [
@@ -52,10 +56,46 @@ export const joinFaqs: Faq[] = [
   },
   {
     q: "How can my restaurant or shop sell on Vendo?",
-    a: "Apply as a vendor. Restaurants, fast food spots, drink shops, grocers and pharmacies can list on Vendo; our team uploads your menu, and Vendo riders handle delivery. Commission depends on your membership tier (Basic, Standard or Premium) and city.",
+    a: "Sign up in the Vendo vendor portal (vendors.vendoltd.com) with your email, add your store and location, and the Vendo team reviews it. Once approved, you add your menu and start taking orders; Vendo riders handle delivery. Restaurants, fast food spots, drink shops, grocers and pharmacies can list on Vendo. Commission depends on your membership tier (Basic, Standard or Premium) and city.",
   },
   {
     q: "What is the Vendo motorcycle ownership programme?",
     a: "You buy a commercial motorcycle that is deployed in Vendo's delivery fleet and receive a fixed daily payment. You can choose a fuel QLINK XP / Champion 200 or an electric Spiro Ekon 450. Contact our team for the current purchase price and daily payment amount. Each bike includes a helmet, a Vendo delivery box and tracking. Full terms are in the investment agreement.",
+  },
+];
+
+// Vendo Pay page
+export const payFaqs: Faq[] = [
+  {
+    q: "What is Vendo Pay?",
+    a: "A safer way to buy and sell between two people, like a seller on Instagram or WhatsApp and their customer. The buyer pays Vendo, a Vendo rider delivers the item, and the seller is paid only after the buyer has received it and had time to check it.",
+  },
+  {
+    q: "How do I start a deal?",
+    a: "Open Vendo Pay in the Vendo app and tap Start a deal. Say whether you're buying or selling, describe the item, set the price and the pickup and delivery addresses. You get an invite code to send the other person; they enter it in their app, see the same terms and accept them.",
+  },
+  {
+    q: "When does the seller get paid?",
+    a: "When the buyer accepts the item, or when the checking time agreed in the deal ends without a problem being reported. The money goes to the bank account the seller added in the app.",
+  },
+  {
+    q: "What if the item doesn't arrive or isn't what we agreed?",
+    a: "Report a problem in the app before the checking time ends, with photos. The payment stays held while a Vendo officer looks at both sides, including the photos taken by the seller, the rider and you, and decides whether the seller is paid or you're refunded.",
+  },
+  {
+    q: "What does it cost?",
+    a: "A small Vendo Pay fee and the delivery fee. Both are shown in the terms before anyone agrees, and the deal says who pays each one: the buyer, the seller, or split 50/50.",
+  },
+  {
+    q: "Is the fee refunded if the deal goes wrong?",
+    a: "If a dispute ends in a refund, the buyer gets the item price back; the Vendo Pay fee and delivery aren't refunded. If a deal is cancelled before the item goes out, the buyer gets everything back.",
+  },
+  {
+    q: "Can I use Vendo Pay between two states?",
+    a: "Yes. Deliveries within a state are priced by distance; deliveries between cities Vendo serves have a set route price. You see the delivery price as soon as both addresses are in.",
+  },
+  {
+    q: "How do I pay?",
+    a: "By card, bank transfer or USSD through Paystack, Vendo's payment provider.",
   },
 ];

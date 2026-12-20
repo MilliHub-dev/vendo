@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Eye, HeartHandshake, MapPin, Package, ShieldCheck, Target, UtensilsCrossed, Users, Zap } from "lucide-react";
+import { ArrowRight, Eye, HandCoins, HeartHandshake, MapPin, Package, ShieldCheck, Target, UtensilsCrossed, Users, Zap } from "lucide-react";
 import { CtaBanner } from "@/components/CtaBanner";
 import { PageHero } from "@/components/PageHero";
 import { site } from "@/lib/site";
@@ -10,7 +10,7 @@ import { breadcrumbSchema, pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: "About Us — Nigerian Delivery & Dispatch Company",
-  description: "Vendo Limited is a Kaduna-based delivery company: food delivery and same-day motorcycle dispatch in Abuja, Kaduna, Kano and Lagos. Our mission and values.",
+  description: "Vendo Limited is an Abuja-based delivery company: food delivery, same-day motorcycle dispatch and Vendo Pay safe payments in Abuja, Kaduna, Kano and Lagos. Our mission and values.",
   path: "/about/",
   keywords: ["about Vendo", "Vendo Limited", "delivery company Kaduna", "logistics company Nigeria"],
 });
@@ -72,7 +72,7 @@ export default function AboutPage() {
             <h2 className="h-3">Vendo at a glance</h2>
             <dl>
               <div><dt>Company</dt><dd>{site.legalName}</dd></div>
-              <div><dt>What we do</dt><dd>Food delivery from local vendors and same-day motorcycle dispatch for parcels and documents</dd></div>
+              <div><dt>What we do</dt><dd>Food delivery from local vendors, same-day motorcycle dispatch for parcels and documents, and Vendo Pay safe payments between buyers and sellers</dd></div>
               <div><dt>Cities</dt><dd>{site.cities.join(", ")}</dd></div>
               <div><dt>Head office</dt><dd>{site.address}</dd></div>
               <div><dt>How to book</dt><dd>WhatsApp {site.phones[0]} or the Vendo app</dd></div>
@@ -108,10 +108,10 @@ export default function AboutPage() {
           <div className="section-head">
             <div>
               <span className="eyebrow">What we do</span>
-              <h2 className="h-2">Two Services. One Vendo.</h2>
+              <h2 className="h-2">Three Services. One Vendo.</h2>
             </div>
           </div>
-          <div className="card-grid card-grid--2">
+          <div className="card-grid card-grid--3">
             <article className="card">
               <div className="card__media">
                 <Art src="/illustrations/service-food.svg" width={420} height={300} alt="" loading="lazy" />
@@ -138,6 +138,20 @@ export default function AboutPage() {
                 </p>
               </div>
             </article>
+            <Link href="/vendo-pay/" className="card card--hover">
+              <div className="card__media">
+                <Art src="/illustrations/parcel-big.svg" width={420} height={300} alt="" loading="lazy" />
+              </div>
+              <div className="card__body">
+                <span className="card__icon"><HandCoins /></span>
+                <h3 className="card__title">Vendo Pay</h3>
+                <p className="card__text">
+                  Buy and sell safely between two people. The buyer&apos;s money is held until a Vendo rider delivers the item and the buyer
+                  checks it, then the seller is paid.
+                </p>
+                <span className="card__foot"><ArrowRight /></span>
+              </div>
+            </Link>
           </div>
         </div>
       </section>

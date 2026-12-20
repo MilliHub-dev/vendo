@@ -105,6 +105,16 @@ export function servicesSchema() {
         areaServed,
         offers: { "@type": "Offer", priceCurrency: "NGN", description: "Price by distance and package size, shown before booking." },
       },
+      {
+        "@type": "Service",
+        name: "Vendo Pay — safe payments with delivery",
+        serviceType: "Payment protection with delivery",
+        description:
+          "For a buyer and a seller who agree a deal: the buyer's payment is held until a Vendo rider delivers the item and the buyer checks it, then the seller is paid. Within a state or between cities Vendo serves.",
+        provider: { "@id": ORG_ID },
+        areaServed,
+        url: `${site.url}/vendo-pay/`,
+      },
     ],
   };
 }

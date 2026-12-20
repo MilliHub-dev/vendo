@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { Bike, Coins, Send, Store } from "lucide-react";
+import { ArrowRight, Bike, Coins, Send, Store } from "lucide-react";
 import { site, whatsappLink } from "@/lib/site";
 
 const tracks = [
@@ -11,7 +11,7 @@ const tracks = [
 ] as const;
 type Track = (typeof tracks)[number]["id"];
 
-// Applications are sent to the ops team on WhatsApp until the Rider app / vendor onboarding is live.
+// Rider and bike-owner applications go to the ops team on WhatsApp; vendors sign up in the vendor portal.
 export function JoinForm() {
   const [track, setTrack] = useState<Track>("rider");
 
@@ -32,7 +32,6 @@ export function JoinForm() {
       `Phone: ${get("phone")}`,
       `City: ${get("city")}`,
       track === "rider" && `Has own bike: ${get("bike")}`,
-      track === "vendor" && `Business: ${get("business")}`,
       track === "invest" && `Preferred bike: ${get("option")}`,
       get("note") && `Note: ${get("note")}`,
     ].filter(Boolean);
@@ -49,6 +48,19 @@ export function JoinForm() {
           </label>
         ))}
       </div>
+      {track === "vendor" ? (
+        <div style={{ display: "grid", gap: 16 }}>
+          <p>
+            Vendors sign up online. Create your account with your email, add your store and location, and the Vendo team reviews it. Once
+            you&apos;re approved, you add your menu and start taking orders.
+          </p>
+          <a href={`${site.vendorPortal}/login/`} className="btn btn--primary" style={{ alignSelf: "flex-start" }}>
+            Sign up as a vendor <ArrowRight className="arrow" />
+          </a>
+          <p className="form__note">Already signed up? Use the same link to sign in. Questions? Chat with us on WhatsApp.</p>
+        </div>
+      ) : (
+        <>
       <div className="form__row">
         <div className="field">
           <label htmlFor="j-name">Full name</label>
@@ -80,12 +92,6 @@ export function JoinForm() {
             </select>
           </div>
         )}
-        {track === "vendor" && (
-          <div className="field">
-            <label htmlFor="j-business">Business name &amp; type</label>
-            <input id="j-business" name="business" required placeholder="e.g. Mama's Kitchen — restaurant" />
-          </div>
-        )}
         {track === "invest" && (
           <div className="field">
             <label htmlFor="j-option">Preferred bike</label>
@@ -105,6 +111,8 @@ export function JoinForm() {
         Apply on WhatsApp <Send className="arrow" />
       </button>
       <p className="form__note">Opens WhatsApp with your details filled in. Our team will reply with next steps.</p>
+        </>
+      )}
     </form>
   );
 }

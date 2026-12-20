@@ -7,6 +7,7 @@ import { Art } from "@/components/Art";
 import { JsonLd } from "@/components/JsonLd";
 import { FaqSection } from "@/components/FaqSection";
 import { joinFaqs } from "@/lib/faq";
+import { site } from "@/lib/site";
 import { breadcrumbSchema, pageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = pageMetadata({
@@ -28,8 +29,8 @@ const riderNeeds = ["Valid government-issued ID", "Motorcycle registration paper
 const vendorPerks = [
   "Reach customers across your city in the Vendo app",
   "We handle riders, delivery and customer payments",
-  "Our team uploads and updates your menu for you",
-  "Order history, ratings and revenue summaries",
+  "Manage your menu, opening hours and orders in the vendor portal",
+  "Order history, ratings, revenue summaries and bank payouts",
 ];
 
 const investSteps = [
@@ -124,9 +125,27 @@ export default function JoinPage() {
               <div className="tier"><strong>Premium</strong><span>Top placement and promotional banners.</span></div>
             </div>
             <p className="fine-print">Commission rates depend on your tier and city — our partnerships team will share the details.</p>
+            <div className="page-hero__actions mt-24">
+              <a href={`${site.vendorPortal}/login/`} className="btn btn--primary">
+                Sign up as a vendor <ArrowRight className="arrow" />
+              </a>
+              <a href={`${site.vendorPortal}/login/`} className="btn btn--outline">
+                Vendor sign in
+              </a>
+            </div>
           </div>
-          <div className="art-frame">
-            <Art src="/illustrations/join-vendor.svg" width={520} height={360} alt="" loading="lazy" />
+          <div>
+            <div className="art-frame">
+              <Art src="/illustrations/join-vendor.svg" width={520} height={360} alt="" loading="lazy" />
+            </div>
+            <div className="steps steps--2 mt-24">
+              {["Sign up with your email", "Add your store and location", "Get approved by Vendo", "Add your menu and start selling"].map((s, i) => (
+                <div key={s} className="step" style={{ padding: 20 }}>
+                  <span className="step__num" style={{ marginBottom: 10 }}>{i + 1}</span>
+                  <h3 style={{ marginBottom: 0 }}>{s}</h3>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>

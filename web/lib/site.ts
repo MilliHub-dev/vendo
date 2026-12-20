@@ -11,7 +11,7 @@ export const site = {
   legalName: "Vendo Limited",
   tagline: "Fast, Reliable Delivery Services",
   description:
-    "Vendo is a Nigerian delivery company offering food delivery from local vendors and same-day motorcycle dispatch for parcels and documents in Abuja, Kaduna, Kano and Lagos. Download the Vendo app on the App Store and Google Play, or book on WhatsApp.",
+    "Vendo is a Nigerian delivery company offering food delivery from local vendors, same-day motorcycle dispatch for parcels and documents, and Vendo Pay safe payments between buyers and sellers in Abuja, Kaduna, Kano and Lagos. Download the Vendo app on the App Store and Google Play, or book on WhatsApp.",
   email: "Vendoltdnig@gmail.com",
   phones: ["09135547574"],
   whatsapp: "2349135547574", // international format, no "+"
@@ -23,6 +23,8 @@ export const site = {
     ios: "https://apps.apple.com/app/vendo-ng/id6821900166",
     android: "https://play.google.com/store/apps/details?id=com.vendoltd.vendo",
   },
+  // the vendor portal, where stores sign up, manage their menu and take orders
+  vendorPortal: "https://vendors.vendoltd.com",
   socials: {
     instagram: "https://instagram.com/vendoltd",
     tiktok: "https://www.tiktok.com/@vendoltd",
@@ -42,6 +44,7 @@ export function telLink(phone: string) {
 export const nav = [
   { href: "/", label: "Home" },
   { href: "/about/", label: "About Us" },
+  { href: "/vendo-pay/", label: "Vendo Pay" },
   { href: "/join/", label: "Join Us" },
   { href: "/contact/", label: "Contact" },
 ];
@@ -51,10 +54,12 @@ export const footerLinks = {
     { href: "/about/", label: "About us" },
     { href: "/careers/", label: "Careers" },
     { href: "/download/", label: "Download" },
+    { href: "/vendo-pay/", label: "Vendo Pay" },
   ],
   "Get involved": [
     { href: "/join/#riders", label: "Ride with Vendo" },
     { href: "/join/#vendors", label: "Sell on Vendo" },
+    { href: "https://vendors.vendoltd.com/login/", label: "Vendor sign in" },
     { href: "/join/#invest", label: "Own a Vendo bike" },
     { href: "/contact/", label: "Contact" },
   ],

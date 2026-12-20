@@ -18,6 +18,7 @@ import {
   UtensilsCrossed,
   Wallet,
   Zap,
+  HandCoins,
 } from "lucide-react";
 import { BookingBar } from "@/components/BookingBar";
 import { CtaBanner } from "@/components/CtaBanner";
@@ -35,6 +36,7 @@ const services = [
   { img: "service-parcel", icon: Package, title: "Send a Package", text: "Documents and parcels picked up and delivered across town by bike." },
   { img: "service-scheduled", icon: CalendarClock, title: "Scheduled Delivery", text: "Pick a date and time. We line up a rider 15 minutes before pickup." },
   { img: "service-business", icon: Building2, title: "Business Delivery", text: "Reliable dispatch for shops, offices and online sellers, every day." },
+  { img: "parcel-big", icon: HandCoins, title: "Vendo Pay", text: "Buy from someone online safely: we hold the payment until the item is delivered and checked.", href: "/vendo-pay/" },
 ];
 
 const audiences = [
@@ -160,19 +162,43 @@ export default function Home() {
               Talk to us <ArrowRight className="arrow" />
             </a>
           </div>
-          <div className="card-grid card-grid--4">
-            {services.map((s) => (
-              <article key={s.title} className="card card--hover">
-                <div className="card__media">
-                  <Art src={`/illustrations/${s.img}.svg`} alt="" loading="lazy" />
-                </div>
-                <div className="card__body">
-                  <span className="card__icon"><s.icon /></span>
-                  <h3 className="card__title">{s.title}</h3>
-                  <p className="card__text">{s.text}</p>
-                </div>
-              </article>
-            ))}
+          <div className="card-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))" }}>
+            {services.map((s) => {
+              const body = (
+                <>
+                  <div className="card__media">
+                    <Art src={`/illustrations/${s.img}.svg`} alt="" loading="lazy" />
+                  </div>
+                  <div className="card__body">
+                    <span className="card__icon"><s.icon /></span>
+                    <h3 className="card__title">{s.title}</h3>
+                    <p className="card__text">{s.text}</p>
+                    {"href" in s ? <span className="card__foot"><ArrowRight /></span> : null}
+                  </div>
+                </>
+              );
+              return "href" in s && s.href ? (
+                <Link key={s.title} href={s.href} className="card card--hover">{body}</Link>
+              ) : (
+                <article key={s.title} className="card card--hover">{body}</article>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* VENDO PAY */}
+      <section className="section-tight">
+        <div className="container">
+          <div className="qr-card" style={{ maxWidth: 980, margin: "0 auto", gridTemplateColumns: "1fr" }}>
+            <div>
+              <span className="eyebrow">New · Vendo Pay</span>
+              <h2 className="h-2" style={{ marginTop: 8 }}>Buying From Someone Online? Pay Safely.</h2>
+              <p>The buyer&apos;s money is held until a Vendo rider delivers the item and the buyer checks it. Then the seller is paid. Within your state or interstate.</p>
+              <Link href="/vendo-pay/" className="btn btn--white btn--sm mt-24">
+                How Vendo Pay works <ArrowRight className="arrow" />
+              </Link>
+            </div>
           </div>
         </div>
       </section>
