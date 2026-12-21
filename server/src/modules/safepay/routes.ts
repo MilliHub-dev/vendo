@@ -13,7 +13,7 @@ import { hashCode, normaliseCode, type SafePayService } from './service.js';
  * Vendo Pay endpoints. Registered always (so the API docs show them) but they answer 503 until
  * SAFEPAY_ENABLED=true, which env.ts only allows with a Paystack test key.
  */
-export function registerSafePayRoutes(app: FastifyInstance, auth: AuthGateway, profiles: ProfileService, enabled: boolean, repository?: SafePayRepository, service?: SafePayService) {
+export function registerSafePayRoutes(app: FastifyInstance, auth: AuthGateway, profiles: ProfileService, enabled: boolean, repository?: SafePayRepository, service?: SafePayService, setupRepository?: SafePayRepository) {
   const api = app.withTypeProvider<ZodTypeProvider>();
   const tags = { tags: ['Vendo Pay'], security: [{ bearerAuth: [] }] };
   const admin = { tags: ['Vendo Pay admin'], security: [{ bearerAuth: [] }] };
@@ -34,6 +34,14 @@ export function registerSafePayRoutes(app: FastifyInstance, auth: AuthGateway, p
     const profile = await profiles.get(user);
     if (profile.role !== 'admin' || profile.status !== 'active') throw new ApiError(403, 'ADMIN_REQUIRED', 'Administrator access is required.');
     return { ...deps, userId: user.id };
+  };
+  // fee, limits and interstate prices: admins can prepare these while Vendo Pay is still switched off
+  const setup = async (request: FastifyRequest) => {
+    const user = await authenticate(request, auth);
+    if (!setupRepository) throw new ApiError(503, 'SAFEPAY_NOT_AVAILABLE', 'Vendo Pay isn’t available yet.');
+    const profile = await profiles.get(user);
+    if (profile.role !== 'admin' || profile.status !== 'active') throw new ApiError(403, 'ADMIN_REQUIRED', 'Administrator access is required.');
+    return { repository: setupRepository, userId: user.id };
   };
   const riderOnly = async (request: FastifyRequest) => {
     const user = await authenticate(request, auth);
@@ -110,13 +118,13 @@ export function registerSafePayRoutes(app: FastifyInstance, auth: AuthGateway, p
     async (request) => { const s = await staff(request); return s.service.viewEvidence(s.userId, request.params.id, null); });
   const rateItem = z.object({ id: z.uuid(), from_city: z.object({ id: z.uuid(), name: z.string() }), to_city: z.object({ id: z.uuid(), name: z.string() }), fee_kobo: z.number().int(), is_active: z.boolean(), updated_at: z.string() });
   api.get('/v1/admin/safepay/interstate-rates', { schema: { ...admin, summary: 'Interstate delivery prices (one per pair of cities, both directions).', response: ok(z.object({ items: z.array(rateItem) })) } },
-    async (request) => { const s = await staff(request); return { items: await s.repository.interstateRates() }; });
+    async (request) => { const s = await setup(request); return { items: await s.repository.interstateRates() }; });
   api.put('/v1/admin/safepay/interstate-rates', { schema: { ...admin, summary: 'Set or switch off the delivery price between two cities. Applies to deals started afterwards.', body: z.strictObject({ from_city_id: z.uuid(), to_city_id: z.uuid(), fee_kobo: z.number().int().min(10_000).max(10_000_000), is_active: z.boolean().default(true) }), response: ok(z.object({ items: z.array(rateItem) })) } },
-    async (request) => { const s = await staff(request); const b = request.body; await s.repository.setInterstateRate(s.userId, b.from_city_id, b.to_city_id, b.fee_kobo, b.is_active); return { items: await s.repository.interstateRates() }; });
+    async (request) => { const s = await setup(request); const b = request.body; await s.repository.setInterstateRate(s.userId, b.from_city_id, b.to_city_id, b.fee_kobo, b.is_active); return { items: await s.repository.interstateRates() }; });
   api.get('/v1/admin/safepay/settings', { schema: { ...admin, response: ok(settingsSchema) } },
-    async (request) => { const s = await staff(request); return s.repository.settings(); });
+    async (request) => { const s = await setup(request); return s.repository.settings(); });
   api.put('/v1/admin/safepay/settings', { schema: { ...admin, summary: 'Change the fee and limits. Applies to deals started afterwards; agreed deals keep their fee.', body: settingsSchema, response: ok(settingsSchema) } },
-    async (request) => { const s = await staff(request); return s.repository.saveSettings(s.userId, request.body); });
+    async (request) => { const s = await setup(request); return s.repository.saveSettings(s.userId, request.body); });
   api.post('/v1/admin/safepay/instructions/:id/retry', { schema: { ...admin, summary: 'Ask again for a failed payout or refund. A different admin must approve it.', params: z.object({ id: z.uuid() }), response: ok(z.object({ status: z.string() })) } },
     async (request) => { const s = await staff(request); return s.repository.retryInstruction(s.userId, request.params.id); });
   api.post('/v1/admin/safepay/instructions/:id/approve', { schema: { ...admin, summary: 'Second approval for a release or refund (not by the person who asked for it).', params: z.object({ id: z.uuid() }), response: ok(z.object({ status: z.string() })) } },

@@ -123,6 +123,14 @@ test('Vendo Pay API/SQL: invite, verified funding, maker-checker refunds, auto-r
 
   const off = await buildApp(env(false), { ...fixture.dependencies, profiles, safepay, safepayProvider: provider }); t.after(() => off.close());
   assert.equal((await off.inject({ url: '/v1/safepay/deals', headers: { authorization: 'Bearer alice' } })).json().error.code, 'SAFEPAY_NOT_AVAILABLE');
+  // switched off, admins can still prepare the fee, limits and interstate prices
+  const offSetup = await buildApp(env(false), { ...fixture.dependencies, profiles, safepaySetup: safepay }); t.after(() => offSetup.close());
+  const offSettings = await offSetup.inject({ url: '/v1/admin/safepay/settings', headers: { authorization: 'Bearer admin' } });
+  assert.equal(offSettings.statusCode, 200, offSettings.body);
+  assert.equal(offSettings.json().fee_bps, 150);
+  assert.equal((await offSetup.inject({ url: '/v1/admin/safepay/interstate-rates', headers: { authorization: 'Bearer admin' } })).statusCode, 200);
+  assert.equal((await offSetup.inject({ url: '/v1/admin/safepay/settings', headers: { authorization: 'Bearer alice' } })).json().error.code, 'ADMIN_REQUIRED');
+  assert.equal((await offSetup.inject({ url: '/v1/admin/safepay/deals?queue=all', headers: { authorization: 'Bearer admin' } })).json().error.code, 'SAFEPAY_NOT_AVAILABLE');
 
   // private storage double: keeps the bytes, signs with a fake URL
   const stored = new Map<string, Buffer>();

@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from 'expo';
 import * as Location from 'expo-location';
 import { Platform } from 'react-native';
 
@@ -17,12 +18,28 @@ export type CapturedPhoto = {
  * The camera module is loaded only when needed: app builds from before it was added don't have it, and an
  * over-the-air update must not crash them. They get a clear message instead.
  */
+const UPDATE_APP = 'Update the Vendo app from the App Store or Google Play to take photos.';
+
+/**
+ * False on app builds made before the camera was added. They can still receive over-the-air updates
+ * (same app version), so the camera must never be touched there: checked without loading the module.
+ */
+export function canTakePhotos(): boolean {
+  if (Platform.OS === 'web') return true;
+  try {
+    return requireOptionalNativeModule('ExponentImagePicker') != null;
+  } catch {
+    return false;
+  }
+}
+
 export async function takePhoto(source: 'camera' | 'gallery' = 'camera'): Promise<CapturedPhoto | null> {
+  if (!canTakePhotos()) throw new Error(UPDATE_APP);
   let picker: typeof import('expo-image-picker');
   try {
     picker = await import('expo-image-picker');
   } catch {
-    throw new Error('Update the Vendo app from the App Store or Google Play to take photos.');
+    throw new Error(UPDATE_APP);
   }
   const permission = source === 'camera' ? await picker.requestCameraPermissionsAsync() : await picker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) throw new Error(source === 'camera' ? 'Vendo needs your camera for this. Allow it in your phone’s settings.' : 'Vendo needs access to your photos for this. Allow it in your phone’s settings.');

@@ -81,6 +81,10 @@ export function VendoPayDeals() {
         Vendo Pay deals that need a person: disputes to decide, releases and refunds waiting for a second admin, and deals on hold. Every photo you open is recorded. Set delivery prices between
         cities under <Link href="/vendo-pay/prices/">Interstate prices</Link>, and the Vendo Pay fee and deal limits under <Link href="/vendo-pay/settings/">Fee and limits</Link>.
       </p>
+      <div className="row">
+        <Link className="btn btn--secondary" href="/vendo-pay/settings/">Fee and limits</Link>
+        <Link className="btn btn--secondary" href="/vendo-pay/prices/">Interstate prices</Link>
+      </div>
       <section className="card filters">
         <div className="segmented" role="tablist" aria-label="Queue">
           {queues.map((q) => (
