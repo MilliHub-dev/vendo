@@ -61,6 +61,8 @@ export const useMarkReady = () => useDealMutation((ref: string) => safepay.markR
 /** fetched when opened, never cached: the link expires after a minute */
 export const usePhotoUrl = (ref: string, evidenceId: string | null) =>
   useQuery({ queryKey: ['safepay', 'photo', ref, evidenceId], queryFn: () => safepay.photoUrl(ref, evidenceId!), enabled: !!evidenceId, gcTime: 0, staleTime: 0, retry: false });
+export const useMarkSent = () => useDealMutation(({ ref, courier, tracking }: { ref: string; courier: string; tracking: string }) => safepay.markSent(ref, courier, tracking));
+export const useConfirmReceived = () => useDealMutation((ref: string) => safepay.confirmReceived(ref));
 export const useAcceptDelivery = () => useDealMutation((ref: string) => safepay.acceptDelivery(ref));
 export const useOpenDispute = () => useDealMutation(({ ref, reason, details }: { ref: string; reason: DisputeReason; details: string }) => safepay.openDispute(ref, reason, details));
 export function useNewInvite() {

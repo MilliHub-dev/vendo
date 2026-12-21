@@ -8,16 +8,16 @@ import { openPaymentPage } from '@/lib/pay';
 
 import type { Place } from '@/api/types';
 
-import type { CreateDealRequest, Deal, DealCategory, DealEvent, DealRole, DealStatus, Delivery, DeliveryScope, DisputeReason, Evidence, EvidenceKind, FeePayer, InvitePreview, PayChannel, PayoutBank, SafePayApi } from './types';
+import type { CreateDealRequest, Deal, DealCategory, DealEvent, DealRole, DealStatus, Delivery, DeliveryMethod, DeliveryScope, DisputeReason, Evidence, EvidenceKind, FeePayer, InvitePreview, PayChannel, PayoutBank, SafePayApi } from './types';
 
 type SSettings = { fee_bps: number; fee_min_kobo: number; fee_max_kobo: number; min_price_kobo: number; max_price_kobo: number; inspection_hours: number[] };
 type SBank = { bank_code: string; last_four: string; account_name: string };
 const toBank = (b: SBank): PayoutBank => ({ bankCode: b.bank_code, lastFour: b.last_four, accountName: b.account_name });
 
 type SPlace = { city: string; address: string | null; note: string | null };
-type SDelivery = { scope: DeliveryScope; fee_kobo: number; paid_by: FeePayer; distance_m: number | null; pickup: SPlace; dropoff: SPlace };
+type SDelivery = { method?: DeliveryMethod; scope: DeliveryScope | null; courier?: { name: string; tracking: string | null } | null; fee_kobo: number; paid_by: FeePayer; distance_m: number | null; pickup: SPlace; dropoff: SPlace };
 type SQuote = { scope: DeliveryScope; fee_kobo: number; distance_m: number | null; pickup_city: { name: string }; dropoff_city: { name: string } };
-const toDelivery = (d: SDelivery): Delivery => ({ scope: d.scope, feeKobo: d.fee_kobo, paidBy: d.paid_by, distanceM: d.distance_m, pickup: d.pickup, dropoff: d.dropoff });
+const toDelivery = (d: SDelivery): Delivery => ({ method: d.method ?? 'vendo', scope: d.scope, courier: d.courier ?? null, feeKobo: d.fee_kobo, paidBy: d.paid_by, distanceM: d.distance_m, pickup: d.pickup, dropoff: d.dropoff });
 const toPlace = (p: Place) => ({ lat: p.lat, lng: p.lng, address: p.address.slice(0, 300), note: (p.note ?? '').slice(0, 300) });
 
 type SEvidence = { id: string; kind: EvidenceKind; captured_at: string; received_at: string; mine: boolean; in_app_capture: boolean; check: Evidence['check'] };
@@ -70,6 +70,8 @@ function eventLabel(reason: string, role: DealRole, source: string): Pick<DealEv
     case 'seller_marked_ready': return { label: 'Packed and ready for pickup' };
     case 'evidence_added': return { label: arg === 'seller_item_photo' ? (role === 'seller' ? 'You added a packed-item photo' : 'Seller added a packed-item photo') : role === 'buyer' ? 'You added a photo' : `${them} added a photo` };
     case 'collected_by_rider': return { label: 'Picked up by a Vendo rider' };
+    case 'seller_sent': return { label: role === 'seller' ? 'You sent the item' : 'The seller sent the item' };
+    case 'buyer_confirmed_received': return { label: role === 'buyer' ? 'You received the item' : 'Buyer received the item' };
     case 'delivered': return { label: 'Delivered' };
     case 'buyer_accepted': return { label: role === 'buyer' ? 'You accepted the item' : 'Buyer accepted the item' };
     case 'inspection_window_ended': return { label: 'Inspection time ended', detail: 'No problem was reported' };
@@ -133,7 +135,7 @@ export const httpSafePay: SafePayApi = {
     const res = await request<{ deal: SDeal; invite: { code: string; expires_at: string } }>('POST', '/v1/safepay/deals', {
       body: {
         role: input.role, item: input.item, price_kobo: input.priceKobo, fee_paid_by: input.feePaidBy, inspection_hours: input.inspectionHours,
-        counterparty: input.counterparty, pickup: toPlace(input.pickup), dropoff: toPlace(input.dropoff), delivery_paid_by: input.deliveryPaidBy,
+        counterparty: input.counterparty, pickup: toPlace(input.pickup), dropoff: toPlace(input.dropoff), delivery_paid_by: input.deliveryPaidBy, delivery_method: input.deliveryMethod,
       },
     });
     inviteCodes.set(res.deal.ref, { code: res.invite.code, expiresAt: res.invite.expires_at });
@@ -176,6 +178,8 @@ export const httpSafePay: SafePayApi = {
   async photoUrl(ref, id) {
     return (await request<{ url: string }>('POST', `${path(ref)}/evidence/${encodeURIComponent(id)}/view`, { body: {} })).url;
   },
+  markSent: (ref, courier, tracking) => action(ref, 'sent', { courier, tracking }),
+  confirmReceived: (ref) => action(ref, 'received'),
   acceptDelivery: (ref) => action(ref, 'accept-delivery'),
   openDispute: (ref, reason, details) => action(ref, 'dispute', { reason, details }),
   cancel: (ref) => action(ref, 'cancel'),

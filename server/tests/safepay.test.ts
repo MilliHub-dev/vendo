@@ -440,6 +440,40 @@ test('Vendo Pay API/SQL: invite, verified funding, maker-checker refunds, auto-r
   const lateIns = (await db.query<{ status: string; amount_kobo: string }>("SELECT i.status,i.amount_kobo FROM vendo_internal.safepay_instructions i JOIN vendo_internal.safepay_deals d ON d.id=i.deal_id WHERE d.ref=$1", [sixth.deal.ref])).rows[0]!;
   assert.deepEqual([lateIns.status, Number(lateIns.amount_kobo)], ['awaiting_approval', late.buyer_pays_kobo], 'nothing was provided, so everything goes back');
 
+  // --- own delivery: the seller sends it another way, anywhere, with no Vendo delivery fee ---
+  const maiduguri = { lat: 11.83, lng: 13.15, address: 'Baga Road, Maiduguri, Borno, Nigeria' }; // far from every Vendo city
+  const ownCreated = await app.inject({ method: 'POST', url: '/v1/safepay/deals', remoteAddress: '10.9.9.8', headers: h('alice'), payload: {
+    role: 'seller', item: { title: 'Ankara fabric', description: 'Six yards, cotton, never cut.', category: 'fashion' }, price_kobo: 2_000_000, fee_paid_by: 'buyer',
+    inspection_hours: 24, counterparty: { name: 'Bob', phone: '0814 045 4988' }, pickup: wuse, dropoff: maiduguri, delivery_paid_by: 'seller', delivery_method: 'own' } });
+  assert.equal(ownCreated.statusCode, 200, ownCreated.body);
+  const { deal: own, invite: ownInvite } = ownCreated.json();
+  assert.deepEqual([own.delivery.method, own.delivery.scope, own.delivery.fee_kobo, own.delivery.paid_by], ['own', null, 0, 'buyer'], 'no Vendo delivery fee, even outside Vendo’s cities');
+  assert.equal(own.dropoff_area, 'Maiduguri, Borno', 'an area from the address where there’s no Vendo city');
+  assert.equal(own.buyer_pays_kobo, 2_000_000 + own.fee_kobo);
+  const ownPreview = (await call('bob', 'GET', `/v1/safepay/invites/${ownInvite.code}`)).json();
+  assert.equal(ownPreview.delivery.method, 'own');
+  assert.equal((await call('bob', 'POST', `/v1/safepay/invites/${ownInvite.code}/accept`, { terms_hash: ownPreview.terms.hash })).json().status, 'awaiting_payment');
+  assert.equal((await call('alice', 'GET', `/v1/safepay/deals/${own.ref}`)).json().delivery.dropoff.address, maiduguri.address, 'the creator typed it');
+  const ownCheckout = (await call('bob', 'POST', `/v1/safepay/deals/${own.ref}/pay`, { method: 'card' }, { 'idempotency-key': 'pay_key_own' })).json();
+  pay(ownCheckout.reference); await call('bob', 'POST', `/v1/safepay/payments/${ownCheckout.reference}/verify`);
+  assert.equal((await deal(own.ref)).status, 'funded');
+  await call('alice', 'POST', `/v1/safepay/deals/${own.ref}/acknowledge`);
+  assert.equal((await photo('alice', own.ref, 'seller_item_photo')).statusCode, 200);
+  assert.equal((await call('alice', 'POST', `/v1/safepay/deals/${own.ref}/ready`)).json().error.code, 'OWN_DELIVERY');
+  assert.equal((await call('alice', 'POST', `/v1/safepay/deals/${d1.ref}/sent`, { courier: 'GIG Logistics' })).json().error.code, 'VENDO_DELIVERS');
+  assert.equal((await call('bob', 'POST', `/v1/safepay/deals/${own.ref}/sent`, { courier: 'GIG Logistics' })).json().error.code, 'SELLER_ONLY');
+  assert.equal((await call('bob', 'POST', `/v1/safepay/deals/${own.ref}/received`)).json().error.code, 'DEAL_STATE_CHANGED', 'not sent yet');
+  const sent = (await call('alice', 'POST', `/v1/safepay/deals/${own.ref}/sent`, { courier: 'GIG Logistics', tracking: 'GIG-55012' })).json();
+  assert.equal(sent.status, 'in_transit'); assert.deepEqual(sent.delivery.courier, { name: 'GIG Logistics', tracking: 'GIG-55012' });
+  assert.equal((await db.query('SELECT 1 FROM public.orders o JOIN vendo_internal.safepay_deals d ON d.id=o.safepay_deal_id WHERE d.ref=$1', [own.ref])).rows.length, 0, 'no Vendo rider job');
+  assert.deepEqual((await deal(own.ref)).delivery.courier, { name: 'GIG Logistics', tracking: 'GIG-55012' }, 'the buyer sees how it was sent');
+  assert.equal((await call('alice', 'POST', `/v1/safepay/deals/${own.ref}/received`)).json().error.code, 'BUYER_ONLY');
+  const ownArrived = (await call("bob", "POST", `/v1/safepay/deals/${own.ref}/received`)).json();
+  assert.equal(ownArrived.status, "delivered_inspection"); assert.ok(new Date(ownArrived.inspection_ends_at).getTime() > Date.now() + 23 * HOUR);
+  assert.equal((await call('bob', 'POST', `/v1/safepay/deals/${own.ref}/accept-delivery`)).json().status, 'release_pending');
+  const ownSummary = (await call('admin', 'GET', '/v1/admin/safepay/deals?queue=all')).json().items.find((i: { ref: string }) => i.ref === own.ref);
+  assert.deepEqual([ownSummary.delivery_method, ownSummary.delivery_scope], ['own', null]);
+
   // --- the ledger is append-only and every journal balances ---
   await assert.rejects(() => db.query("UPDATE vendo_internal.safepay_ledger SET amount_kobo=1"), /append-only/);
   await assert.rejects(() => db.query("DELETE FROM vendo_internal.safepay_events"), /append-only/);

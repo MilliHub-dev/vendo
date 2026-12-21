@@ -52,13 +52,20 @@ export type Evidence = {
 };
 
 /**
- * Vendo delivers every deal. Within one city's service area it's priced by road distance (the dispatch rates);
- * between cities from a route price Vendo sets. Delivery has its own payer, chosen like the Vendo Pay fee.
+ * `vendo`: Vendo delivers, where it's available. Within one city's service area it's priced by road distance (the
+ * dispatch rates); between cities from a route price Vendo sets. Delivery has its own payer, like the Vendo Pay fee.
+ * `own`: the seller sends it another way (a courier, a park waybill, by hand), with no Vendo delivery fee; the buyer
+ * confirms when it arrives.
  */
+export type DeliveryMethod = 'vendo' | 'own';
 export type DeliveryScope = 'within_state' | 'interstate';
 /** `address` is null when it isn't yours: each person sees their own exact address, the other only sees the city. */
 export type DeliveryPlace = { city: string; address: string | null; note?: string | null };
-export type Delivery = { scope: DeliveryScope; feeKobo: Kobo; paidBy: FeePayer; distanceM: number | null; pickup: DeliveryPlace; dropoff: DeliveryPlace };
+export type Delivery = {
+  method: DeliveryMethod; scope: DeliveryScope | null;
+  /** own delivery, once the seller has sent it */
+  courier: { name: string; tracking: string | null } | null;
+  feeKobo: Kobo; paidBy: FeePayer; distanceM: number | null; pickup: DeliveryPlace; dropoff: DeliveryPlace };
 export type DeliveryQuote = { scope: DeliveryScope; feeKobo: Kobo; distanceM: number | null; pickupCity: string; dropoffCity: string };
 
 export type DealEvent = { at: string; label: string; detail?: string };
@@ -116,6 +123,7 @@ export type CreateDealRequest = {
   pickup: Place;
   dropoff: Place;
   deliveryPaidBy: FeePayer;
+  deliveryMethod: DeliveryMethod;
 };
 
 /** What someone sees when they open an invite, before accepting. */
@@ -144,6 +152,10 @@ export interface SafePayApi {
   photoUrl(ref: string, evidenceId: string): Promise<string | null>;
   /** seller: packed, sealed and photographed */
   markReady(ref: string): Promise<Deal>;
+  /** own delivery, seller: sent with this courier (tracking optional) */
+  markSent(ref: string, courier: string, tracking: string): Promise<Deal>;
+  /** own delivery, buyer: it arrived; the checking time starts */
+  confirmReceived(ref: string): Promise<Deal>;
   acceptDelivery(ref: string): Promise<Deal>;
   openDispute(ref: string, reason: DisputeReason, details: string): Promise<Deal>;
   cancel(ref: string): Promise<Deal>;

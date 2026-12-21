@@ -98007,6 +98007,14 @@
                       "seller",
                       "split"
                     ]
+                  },
+                  "delivery_method": {
+                    "default": "vendo",
+                    "type": "string",
+                    "enum": [
+                      "vendo",
+                      "own"
+                    ]
                   }
                 },
                 "required": [
@@ -98161,7 +98169,15 @@
                         "delivery": {
                           "type": "object",
                           "properties": {
+                            "method": {
+                              "type": "string",
+                              "enum": [
+                                "vendo",
+                                "own"
+                              ]
+                            },
                             "scope": {
+                              "nullable": true,
                               "type": "string",
                               "enum": [
                                 "within_state",
@@ -98230,15 +98246,35 @@
                                 "note"
                               ],
                               "additionalProperties": false
+                            },
+                            "courier": {
+                              "nullable": true,
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "tracking": {
+                                  "nullable": true,
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "tracking"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
+                            "method",
                             "scope",
                             "fee_kobo",
                             "paid_by",
                             "distance_m",
                             "pickup",
-                            "dropoff"
+                            "dropoff",
+                            "courier"
                           ],
                           "additionalProperties": false
                         },
@@ -99014,7 +99050,15 @@
                           "delivery": {
                             "type": "object",
                             "properties": {
+                              "method": {
+                                "type": "string",
+                                "enum": [
+                                  "vendo",
+                                  "own"
+                                ]
+                              },
                               "scope": {
+                                "nullable": true,
                                 "type": "string",
                                 "enum": [
                                   "within_state",
@@ -99083,15 +99127,35 @@
                                   "note"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "courier": {
+                                "nullable": true,
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "tracking": {
+                                    "nullable": true,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "tracking"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
+                              "method",
                               "scope",
                               "fee_kobo",
                               "paid_by",
                               "distance_m",
                               "pickup",
-                              "dropoff"
+                              "dropoff",
+                              "courier"
                             ],
                             "additionalProperties": false
                           },
@@ -100426,7 +100490,15 @@
                     "delivery": {
                       "type": "object",
                       "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "vendo",
+                            "own"
+                          ]
+                        },
                         "scope": {
+                          "nullable": true,
                           "type": "string",
                           "enum": [
                             "within_state",
@@ -100495,15 +100567,35 @@
                             "note"
                           ],
                           "additionalProperties": false
+                        },
+                        "courier": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "tracking": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "tracking"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
+                        "method",
                         "scope",
                         "fee_kobo",
                         "paid_by",
                         "distance_m",
                         "pickup",
-                        "dropoff"
+                        "dropoff",
+                        "courier"
                       ],
                       "additionalProperties": false
                     },
@@ -102808,7 +102900,15 @@
                     "delivery": {
                       "type": "object",
                       "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "vendo",
+                            "own"
+                          ]
+                        },
                         "scope": {
+                          "nullable": true,
                           "type": "string",
                           "enum": [
                             "within_state",
@@ -102877,15 +102977,35 @@
                             "note"
                           ],
                           "additionalProperties": false
+                        },
+                        "courier": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "tracking": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "tracking"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
+                        "method",
                         "scope",
                         "fee_kobo",
                         "paid_by",
                         "distance_m",
                         "pickup",
-                        "dropoff"
+                        "dropoff",
+                        "courier"
                       ],
                       "additionalProperties": false
                     },
@@ -103992,7 +104112,15 @@
                     "delivery": {
                       "type": "object",
                       "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "vendo",
+                            "own"
+                          ]
+                        },
                         "scope": {
+                          "nullable": true,
                           "type": "string",
                           "enum": [
                             "within_state",
@@ -104061,15 +104189,35 @@
                             "note"
                           ],
                           "additionalProperties": false
+                        },
+                        "courier": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "tracking": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "tracking"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
+                        "method",
                         "scope",
                         "fee_kobo",
                         "paid_by",
                         "distance_m",
                         "pickup",
-                        "dropoff"
+                        "dropoff",
+                        "courier"
                       ],
                       "additionalProperties": false
                     },
@@ -104614,7 +104762,15 @@
                     "delivery": {
                       "type": "object",
                       "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "vendo",
+                            "own"
+                          ]
+                        },
                         "scope": {
+                          "nullable": true,
                           "type": "string",
                           "enum": [
                             "within_state",
@@ -104683,15 +104839,35 @@
                             "note"
                           ],
                           "additionalProperties": false
+                        },
+                        "courier": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "tracking": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "tracking"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
+                        "method",
                         "scope",
                         "fee_kobo",
                         "paid_by",
                         "distance_m",
                         "pickup",
-                        "dropoff"
+                        "dropoff",
+                        "courier"
                       ],
                       "additionalProperties": false
                     },
@@ -106250,7 +106426,15 @@
                     "delivery": {
                       "type": "object",
                       "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "vendo",
+                            "own"
+                          ]
+                        },
                         "scope": {
+                          "nullable": true,
                           "type": "string",
                           "enum": [
                             "within_state",
@@ -106319,15 +106503,35 @@
                             "note"
                           ],
                           "additionalProperties": false
+                        },
+                        "courier": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "tracking": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "tracking"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
+                        "method",
                         "scope",
                         "fee_kobo",
                         "paid_by",
                         "distance_m",
                         "pickup",
-                        "dropoff"
+                        "dropoff",
+                        "courier"
                       ],
                       "additionalProperties": false
                     },
@@ -107089,7 +107293,15 @@
                     "delivery": {
                       "type": "object",
                       "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "vendo",
+                            "own"
+                          ]
+                        },
                         "scope": {
+                          "nullable": true,
                           "type": "string",
                           "enum": [
                             "within_state",
@@ -107158,15 +107370,1795 @@
                             "note"
                           ],
                           "additionalProperties": false
+                        },
+                        "courier": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "tracking": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "tracking"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
+                        "method",
                         "scope",
                         "fee_kobo",
                         "paid_by",
                         "distance_m",
                         "pickup",
-                        "dropoff"
+                        "dropoff",
+                        "courier"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "terms": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "hash": {
+                          "type": "string"
+                        },
+                        "accepted_by_me": {
+                          "type": "boolean"
+                        },
+                        "accepted_by_them": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "hash",
+                        "accepted_by_me",
+                        "accepted_by_them"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "invite": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "expires_at": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "expires_at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "on_hold": {
+                      "type": "boolean"
+                    },
+                    "evidence": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "seller_item_photo",
+                              "rider_coded_photo",
+                              "delivery_photo",
+                              "buyer_unboxing",
+                              "other"
+                            ]
+                          },
+                          "captured_at": {
+                            "type": "string"
+                          },
+                          "received_at": {
+                            "type": "string"
+                          },
+                          "mine": {
+                            "type": "boolean"
+                          },
+                          "in_app_capture": {
+                            "type": "boolean"
+                          },
+                          "check": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "pass",
+                              "flag",
+                              "fail"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "captured_at",
+                          "received_at",
+                          "mine",
+                          "in_app_capture",
+                          "check"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "rider_job": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "order_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "shipment_code": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "rider": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "phone": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "phone"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "order_id",
+                        "status",
+                        "shipment_code",
+                        "rider"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "dispute": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "not_received",
+                            "not_as_described",
+                            "damaged",
+                            "wrong_item",
+                            "other"
+                          ]
+                        },
+                        "details": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "under_review",
+                            "decided"
+                          ]
+                        },
+                        "decision": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": [
+                            "release",
+                            "refund"
+                          ]
+                        },
+                        "opened_at": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "reason",
+                        "details",
+                        "status",
+                        "decision",
+                        "opened_at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "payment": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "reference": {
+                          "type": "string"
+                        },
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "card",
+                            "transfer",
+                            "ussd"
+                          ]
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "authorization_url": {
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "reference",
+                        "method",
+                        "status",
+                        "authorization_url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string"
+                          },
+                          "from": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "to": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "from",
+                          "to",
+                          "source",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "created_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ref",
+                    "role",
+                    "status",
+                    "item",
+                    "price_kobo",
+                    "fee_kobo",
+                    "fee_paid_by",
+                    "buyer_pays_kobo",
+                    "seller_gets_kobo",
+                    "inspection_hours",
+                    "inspection_ends_at",
+                    "counterparty",
+                    "pickup_area",
+                    "dropoff_area",
+                    "delivery",
+                    "terms",
+                    "invite",
+                    "on_hold",
+                    "evidence",
+                    "rider_job",
+                    "dispute",
+                    "payment",
+                    "events",
+                    "created_at"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/safepay/deals/{ref}/sent": {
+      "post": {
+        "summary": "Own delivery: the seller sent the item (courier and tracking). Needs the packed-item photo and a payout account.",
+        "tags": [
+          "Vendo Pay"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "courier": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 60
+                  },
+                  "tracking": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "courier"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^VP-[0-9]{4}-[0-9A-Z]{8}$"
+            },
+            "in": "path",
+            "name": "ref",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ref": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "buyer",
+                        "seller"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "awaiting_counterparty",
+                        "awaiting_payment",
+                        "payment_processing",
+                        "funded",
+                        "preparing",
+                        "ready_for_collection",
+                        "in_transit",
+                        "delivered_inspection",
+                        "release_pending",
+                        "settled",
+                        "disputed",
+                        "refund_pending",
+                        "refunded",
+                        "cancelled",
+                        "expired"
+                      ]
+                    },
+                    "item": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "type": "string",
+                          "enum": [
+                            "electronics",
+                            "fashion",
+                            "home",
+                            "beauty",
+                            "documents",
+                            "other"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "description",
+                        "category"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "price_kobo": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "fee_kobo": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "fee_paid_by": {
+                      "type": "string",
+                      "enum": [
+                        "buyer",
+                        "seller",
+                        "split"
+                      ]
+                    },
+                    "buyer_pays_kobo": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "seller_gets_kobo": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "inspection_hours": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "inspection_ends_at": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "counterparty": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "phone"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "pickup_area": {
+                      "type": "string"
+                    },
+                    "dropoff_area": {
+                      "type": "string"
+                    },
+                    "delivery": {
+                      "type": "object",
+                      "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "vendo",
+                            "own"
+                          ]
+                        },
+                        "scope": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": [
+                            "within_state",
+                            "interstate"
+                          ]
+                        },
+                        "fee_kobo": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "paid_by": {
+                          "type": "string",
+                          "enum": [
+                            "buyer",
+                            "seller",
+                            "split"
+                          ]
+                        },
+                        "distance_m": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "pickup": {
+                          "type": "object",
+                          "properties": {
+                            "city": {
+                              "type": "string"
+                            },
+                            "address": {
+                              "nullable": true,
+                              "type": "string"
+                            },
+                            "note": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "city",
+                            "address",
+                            "note"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "dropoff": {
+                          "type": "object",
+                          "properties": {
+                            "city": {
+                              "type": "string"
+                            },
+                            "address": {
+                              "nullable": true,
+                              "type": "string"
+                            },
+                            "note": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "city",
+                            "address",
+                            "note"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "courier": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "tracking": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "tracking"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "method",
+                        "scope",
+                        "fee_kobo",
+                        "paid_by",
+                        "distance_m",
+                        "pickup",
+                        "dropoff",
+                        "courier"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "terms": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "hash": {
+                          "type": "string"
+                        },
+                        "accepted_by_me": {
+                          "type": "boolean"
+                        },
+                        "accepted_by_them": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "hash",
+                        "accepted_by_me",
+                        "accepted_by_them"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "invite": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "expires_at": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "expires_at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "on_hold": {
+                      "type": "boolean"
+                    },
+                    "evidence": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "seller_item_photo",
+                              "rider_coded_photo",
+                              "delivery_photo",
+                              "buyer_unboxing",
+                              "other"
+                            ]
+                          },
+                          "captured_at": {
+                            "type": "string"
+                          },
+                          "received_at": {
+                            "type": "string"
+                          },
+                          "mine": {
+                            "type": "boolean"
+                          },
+                          "in_app_capture": {
+                            "type": "boolean"
+                          },
+                          "check": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "pass",
+                              "flag",
+                              "fail"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "captured_at",
+                          "received_at",
+                          "mine",
+                          "in_app_capture",
+                          "check"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "rider_job": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "order_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "shipment_code": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "rider": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "phone": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "phone"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "order_id",
+                        "status",
+                        "shipment_code",
+                        "rider"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "dispute": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "not_received",
+                            "not_as_described",
+                            "damaged",
+                            "wrong_item",
+                            "other"
+                          ]
+                        },
+                        "details": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "under_review",
+                            "decided"
+                          ]
+                        },
+                        "decision": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": [
+                            "release",
+                            "refund"
+                          ]
+                        },
+                        "opened_at": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "reason",
+                        "details",
+                        "status",
+                        "decision",
+                        "opened_at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "payment": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "reference": {
+                          "type": "string"
+                        },
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "card",
+                            "transfer",
+                            "ussd"
+                          ]
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "authorization_url": {
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "reference",
+                        "method",
+                        "status",
+                        "authorization_url"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string"
+                          },
+                          "from": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "to": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "from",
+                          "to",
+                          "source",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "created_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ref",
+                    "role",
+                    "status",
+                    "item",
+                    "price_kobo",
+                    "fee_kobo",
+                    "fee_paid_by",
+                    "buyer_pays_kobo",
+                    "seller_gets_kobo",
+                    "inspection_hours",
+                    "inspection_ends_at",
+                    "counterparty",
+                    "pickup_area",
+                    "dropoff_area",
+                    "delivery",
+                    "terms",
+                    "invite",
+                    "on_hold",
+                    "evidence",
+                    "rider_job",
+                    "dispute",
+                    "payment",
+                    "events",
+                    "created_at"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "request_id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "request_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/safepay/deals/{ref}/received": {
+      "post": {
+        "summary": "Own delivery: the buyer confirms it arrived, which starts the checking time.",
+        "tags": [
+          "Vendo Pay"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^VP-[0-9]{4}-[0-9A-Z]{8}$"
+            },
+            "in": "path",
+            "name": "ref",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ref": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "buyer",
+                        "seller"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "awaiting_counterparty",
+                        "awaiting_payment",
+                        "payment_processing",
+                        "funded",
+                        "preparing",
+                        "ready_for_collection",
+                        "in_transit",
+                        "delivered_inspection",
+                        "release_pending",
+                        "settled",
+                        "disputed",
+                        "refund_pending",
+                        "refunded",
+                        "cancelled",
+                        "expired"
+                      ]
+                    },
+                    "item": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "type": "string",
+                          "enum": [
+                            "electronics",
+                            "fashion",
+                            "home",
+                            "beauty",
+                            "documents",
+                            "other"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "description",
+                        "category"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "price_kobo": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "fee_kobo": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "fee_paid_by": {
+                      "type": "string",
+                      "enum": [
+                        "buyer",
+                        "seller",
+                        "split"
+                      ]
+                    },
+                    "buyer_pays_kobo": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "seller_gets_kobo": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "inspection_hours": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "inspection_ends_at": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "counterparty": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "phone"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "pickup_area": {
+                      "type": "string"
+                    },
+                    "dropoff_area": {
+                      "type": "string"
+                    },
+                    "delivery": {
+                      "type": "object",
+                      "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "vendo",
+                            "own"
+                          ]
+                        },
+                        "scope": {
+                          "nullable": true,
+                          "type": "string",
+                          "enum": [
+                            "within_state",
+                            "interstate"
+                          ]
+                        },
+                        "fee_kobo": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "paid_by": {
+                          "type": "string",
+                          "enum": [
+                            "buyer",
+                            "seller",
+                            "split"
+                          ]
+                        },
+                        "distance_m": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "pickup": {
+                          "type": "object",
+                          "properties": {
+                            "city": {
+                              "type": "string"
+                            },
+                            "address": {
+                              "nullable": true,
+                              "type": "string"
+                            },
+                            "note": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "city",
+                            "address",
+                            "note"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "dropoff": {
+                          "type": "object",
+                          "properties": {
+                            "city": {
+                              "type": "string"
+                            },
+                            "address": {
+                              "nullable": true,
+                              "type": "string"
+                            },
+                            "note": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "city",
+                            "address",
+                            "note"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "courier": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "tracking": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "tracking"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "method",
+                        "scope",
+                        "fee_kobo",
+                        "paid_by",
+                        "distance_m",
+                        "pickup",
+                        "dropoff",
+                        "courier"
                       ],
                       "additionalProperties": false
                     },
@@ -107928,7 +109920,15 @@
                     "delivery": {
                       "type": "object",
                       "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "vendo",
+                            "own"
+                          ]
+                        },
                         "scope": {
+                          "nullable": true,
                           "type": "string",
                           "enum": [
                             "within_state",
@@ -107997,15 +109997,35 @@
                             "note"
                           ],
                           "additionalProperties": false
+                        },
+                        "courier": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "tracking": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "tracking"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
+                        "method",
                         "scope",
                         "fee_kobo",
                         "paid_by",
                         "distance_m",
                         "pickup",
-                        "dropoff"
+                        "dropoff",
+                        "courier"
                       ],
                       "additionalProperties": false
                     },
@@ -108798,7 +110818,15 @@
                     "delivery": {
                       "type": "object",
                       "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "vendo",
+                            "own"
+                          ]
+                        },
                         "scope": {
+                          "nullable": true,
                           "type": "string",
                           "enum": [
                             "within_state",
@@ -108867,15 +110895,35 @@
                             "note"
                           ],
                           "additionalProperties": false
+                        },
+                        "courier": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "tracking": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "tracking"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
+                        "method",
                         "scope",
                         "fee_kobo",
                         "paid_by",
                         "distance_m",
                         "pickup",
-                        "dropoff"
+                        "dropoff",
+                        "courier"
                       ],
                       "additionalProperties": false
                     },
@@ -109637,7 +111685,15 @@
                     "delivery": {
                       "type": "object",
                       "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "vendo",
+                            "own"
+                          ]
+                        },
                         "scope": {
+                          "nullable": true,
                           "type": "string",
                           "enum": [
                             "within_state",
@@ -109706,15 +111762,35 @@
                             "note"
                           ],
                           "additionalProperties": false
+                        },
+                        "courier": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "tracking": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "tracking"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
+                        "method",
                         "scope",
                         "fee_kobo",
                         "paid_by",
                         "distance_m",
                         "pickup",
-                        "dropoff"
+                        "dropoff",
+                        "courier"
                       ],
                       "additionalProperties": false
                     },
@@ -111320,10 +113396,18 @@
                             "type": "boolean"
                           },
                           "delivery_scope": {
+                            "nullable": true,
                             "type": "string",
                             "enum": [
                               "within_state",
                               "interstate"
+                            ]
+                          },
+                          "delivery_method": {
+                            "type": "string",
+                            "enum": [
+                              "vendo",
+                              "own"
                             ]
                           },
                           "dispute": {
@@ -111376,6 +113460,7 @@
                           "seller",
                           "on_hold",
                           "delivery_scope",
+                          "delivery_method",
                           "dispute",
                           "awaiting_approval",
                           "photos",
@@ -112254,7 +114339,15 @@
                     "delivery": {
                       "type": "object",
                       "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "vendo",
+                            "own"
+                          ]
+                        },
                         "scope": {
+                          "nullable": true,
                           "type": "string",
                           "enum": [
                             "within_state",
@@ -112323,15 +114416,35 @@
                             "note"
                           ],
                           "additionalProperties": false
+                        },
+                        "courier": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "tracking": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "tracking"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
+                        "method",
                         "scope",
                         "fee_kobo",
                         "paid_by",
                         "distance_m",
                         "pickup",
-                        "dropoff"
+                        "dropoff",
+                        "courier"
                       ],
                       "additionalProperties": false
                     },
@@ -113115,7 +115228,15 @@
                     "delivery": {
                       "type": "object",
                       "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "vendo",
+                            "own"
+                          ]
+                        },
                         "scope": {
+                          "nullable": true,
                           "type": "string",
                           "enum": [
                             "within_state",
@@ -113184,15 +115305,35 @@
                             "note"
                           ],
                           "additionalProperties": false
+                        },
+                        "courier": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "tracking": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "tracking"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
+                        "method",
                         "scope",
                         "fee_kobo",
                         "paid_by",
                         "distance_m",
                         "pickup",
-                        "dropoff"
+                        "dropoff",
+                        "courier"
                       ],
                       "additionalProperties": false
                     },
@@ -113983,7 +116124,15 @@
                     "delivery": {
                       "type": "object",
                       "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "vendo",
+                            "own"
+                          ]
+                        },
                         "scope": {
+                          "nullable": true,
                           "type": "string",
                           "enum": [
                             "within_state",
@@ -114052,15 +116201,35 @@
                             "note"
                           ],
                           "additionalProperties": false
+                        },
+                        "courier": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "tracking": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "tracking"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
+                        "method",
                         "scope",
                         "fee_kobo",
                         "paid_by",
                         "distance_m",
                         "pickup",
-                        "dropoff"
+                        "dropoff",
+                        "courier"
                       ],
                       "additionalProperties": false
                     },

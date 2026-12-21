@@ -14,7 +14,7 @@ import { Badge, Button, Confirm, Empty, Input, Modal, Spinner, Textarea } from "
 type Queue = "disputes" | "approvals" | "holds" | "active" | "all";
 type Summary = {
   ref: string; status: string; title: string; price_kobo: number; buyer_pays_kobo: number; buyer: string | null; seller: string | null;
-  on_hold: boolean; delivery_scope: "within_state" | "interstate"; dispute: { reason: string; opened_at: string; status: string } | null;
+  on_hold: boolean; delivery_scope: "within_state" | "interstate" | null; delivery_method?: "vendo" | "own"; dispute: { reason: string; opened_at: string; status: string } | null;
   awaiting_approval: number; photos: number; similar_photos: number; updated_at: string;
 };
 type Person = { id: string; name: string; phone: string } | null;
@@ -29,7 +29,7 @@ type Place = { city: string; address: string | null; note: string | null };
 type Detail = {
   ref: string; status: string; item: { title: string; description: string; category: string };
   price_kobo: number; fee_kobo: number; buyer_pays_kobo: number; seller_gets_kobo: number; inspection_hours: number; inspection_ends_at: string | null;
-  delivery: { scope: "within_state" | "interstate"; fee_kobo: number; paid_by: string; distance_m: number | null; pickup: Place; dropoff: Place };
+  delivery: { method?: "vendo" | "own"; scope: "within_state" | "interstate" | null; courier?: { name: string; tracking: string | null } | null; fee_kobo: number; paid_by: string; distance_m: number | null; pickup: Place; dropoff: Place };
   rider_job: { order_id: string; status: string; shipment_code: string | null; rider: { name: string; phone: string } | null } | null;
   buyer: Person; seller: Person; hold_reason: string | null; shipment_code: string | null; photos: Photo[];
   dispute_detail: { reason: string; details: string; status: string; decision: string | null; rationale: string | null; decided_at: string | null; opened_at: string } | null;
@@ -313,7 +313,16 @@ function DealPanel({ ref_, onClose }: { ref_: string; onClose: () => void }) {
               <div>
                 <dt>Delivery</dt>
                 <dd>
-                  {d.delivery.scope === "interstate" ? "Interstate" : "Within the state"} · {formatNaira(d.delivery.fee_kobo)}, paid by {d.delivery.paid_by}
+                  {d.delivery.method === "own" ? (
+                    <>
+                      Arranged by the seller (not through Vendo)
+                      {d.delivery.courier ? ` · sent with ${d.delivery.courier.name}${d.delivery.courier.tracking ? `, tracking ${d.delivery.courier.tracking}` : ""}` : " · not sent yet"}
+                    </>
+                  ) : (
+                    <>
+                      {d.delivery.scope === "interstate" ? "Interstate" : "Within the state"} · {formatNaira(d.delivery.fee_kobo)}, paid by {d.delivery.paid_by}
+                    </>
+                  )}
                 </dd>
               </div>
               <div>
@@ -372,7 +381,11 @@ function DealPanel({ ref_, onClose }: { ref_: string; onClose: () => void }) {
             {d.status === "ready_for_collection" || d.status === "in_transit" ? (
               <>
                 <h3>Pickup and delivery</h3>
-                <p className="muted">{d.rider_job ? "The rider app records these. Use this only if the rider job failed and the item moved another way." : "Interstate deals are recorded here by the logistics team."}</p>
+                <p className="muted">{d.delivery.method === "own"
+                    ? "The seller arranged delivery. The buyer confirms when it arrives; mark it delivered only if you have proof it arrived and the buyer hasn't confirmed."
+                    : d.rider_job
+                      ? "The rider app records these. Use this only if the rider job failed and the item moved another way."
+                      : "Interstate deals are recorded here by the logistics team."}</p>
                 <Button variant="secondary" onClick={() => setConfirmStep(d.status === "ready_for_collection" ? "collected" : "delivered")}>
                   {d.status === "ready_for_collection" ? "Mark collected from seller" : "Mark delivered to buyer"}
                 </Button>

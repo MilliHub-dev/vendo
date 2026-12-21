@@ -3,14 +3,14 @@ import { CircleDot, MapPin } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { useCreateDeal, useSafePaySettings, useDeliveryQuote, type DealCategory, type DealRole, type FeePayer } from '@/api/safepay';
+import { useCreateDeal, useSafePaySettings, useDeliveryQuote, type DealCategory, type DealRole, type DeliveryMethod, type FeePayer } from '@/api/safepay';
 import type { Place } from '@/api/types';
 import { MoneyBreakdown, Pill, TermsList, termsPoints, type MoneyTerms } from '@/components/safepay';
 import { AddressSheet } from '@/components/sheets';
-import { Button, Card, Chip, Input, Screen, Segmented, Sheet, Text } from '@/components/ui';
+import { Button, Card, Chip, Input, OptionRow, Screen, Segmented, Sheet, Text } from '@/components/ui';
 import { formatNaira } from '@/lib/money';
 import { normalisePhone } from '@/lib/phone';
-import { categories, dealFee, feePayerLabels, totalsOf } from '@/lib/safepay';
+import { areaOf, categories, dealFee, feePayerLabels, totalsOf } from '@/lib/safepay';
 import { spacing, useTheme } from '@/theme';
 
 /** Start a deal: what it is, the price, who the other person is, delivery, then review and agree to the terms. */
@@ -32,6 +32,7 @@ export default function NewDealScreen() {
   const [dropoff, setDropoff] = useState<Place | null>(null);
   const [addressSheet, setAddressSheet] = useState<'pickup' | 'dropoff' | null>(null);
   const [deliveryPaidBy, setDeliveryPaidBy] = useState<FeePayer>('buyer');
+  const [pickedMethod, setMethod] = useState<DeliveryMethod | null>(null);
   const [pickedHours, setInspectionHours] = useState<number | null>(null);
   // Vendo sets the choices; 48 hours if offered, otherwise the first one
   const hoursOffered = rules?.inspectionHours ?? [];
@@ -46,11 +47,19 @@ export default function NewDealScreen() {
   const other = role === 'seller' ? 'buyer' : 'seller';
   const quote = useDeliveryQuote(pickup, dropoff);
   const q = quote.data;
+  // Vendo delivery is offered only where Vendo can price it; elsewhere the seller sends it their own way
+  const vendoAvailable = !!q;
+  const method: DeliveryMethod | null = pickedMethod === 'vendo' ? (vendoAvailable ? 'vendo' : null) : (pickedMethod ?? (q ? 'vendo' : quote.isError ? 'own' : null));
   const money: MoneyTerms = {
     priceKobo,
     feeKobo,
     feePaidBy,
-    delivery: q ? { scope: q.scope, feeKobo: q.feeKobo, paidBy: deliveryPaidBy, pickup: { city: q.pickupCity }, dropoff: { city: q.dropoffCity } } : null,
+    delivery:
+      method === 'own' && pickup && dropoff
+        ? { method: 'own', scope: null, feeKobo: 0, paidBy: 'buyer', pickup: { city: q?.pickupCity ?? areaOf(pickup.address) }, dropoff: { city: q?.dropoffCity ?? areaOf(dropoff.address) } }
+        : method === 'vendo' && q
+          ? { method: 'vendo', scope: q.scope, feeKobo: q.feeKobo, paidBy: deliveryPaidBy, pickup: { city: q.pickupCity }, dropoff: { city: q.dropoffCity } }
+          : null,
   };
   const errors = {
     title: title.trim().length < 3 ? 'Say what the item is' : null,
@@ -59,10 +68,10 @@ export default function NewDealScreen() {
     price: !rules ? null : priceKobo < rules.minPriceKobo ? `The lowest price is ${formatNaira(rules.minPriceKobo)}` : priceKobo > rules.maxPriceKobo ? `The highest price is ${formatNaira(rules.maxPriceKobo)}` : null,
     name: name.trim().length < 2 ? `Enter the ${other}’s name` : null,
     phone: !otherPhone ? 'Enter a valid Nigerian phone number' : null,
-    pickup: !pickup ? 'Where should the rider pick it up?' : null,
-    dropoff: !dropoff ? 'Where should it be delivered?' : null,
-    delivery: pickup && dropoff && !q ? (quote.isError ? quote.error.message : 'Working out the delivery price…') : null,
-    sellerShare: q && totalsOf(money).sellerGets <= 0 ? 'The seller’s share of the fees is more than the price. Let the buyer pay delivery or raise the price.' : null,
+    pickup: !pickup ? 'Where is the item now?' : null,
+    dropoff: !dropoff ? 'Where should it go?' : null,
+    delivery: pickup && dropoff && !method ? (quote.isFetching ? 'Checking if Vendo delivers there…' : 'Choose how it’s delivered') : null,
+    sellerShare: money.delivery && totalsOf(money).sellerGets <= 0 ? 'The seller’s share of the fees is more than the price. Let the buyer pay delivery or raise the price.' : null,
   };
   const valid = !Object.values(errors).some(Boolean);
   const err = (k: keyof typeof errors) => (touched ? errors[k] : null);
@@ -73,7 +82,7 @@ export default function NewDealScreen() {
   };
   const submit = () =>
     create.mutate(
-      { role, item: { title: title.trim(), description: description.trim(), category }, priceKobo, feePaidBy, inspectionHours, counterparty: { name: name.trim(), phone: otherPhone! }, pickup: pickup!, dropoff: dropoff!, deliveryPaidBy },
+      { role, item: { title: title.trim(), description: description.trim(), category }, priceKobo, feePaidBy, inspectionHours, counterparty: { name: name.trim(), phone: otherPhone! }, pickup: pickup!, dropoff: dropoff!, deliveryPaidBy: method === 'own' ? 'buyer' : deliveryPaidBy, deliveryMethod: method! },
       {
         onSuccess: (deal) => {
           setReviewing(false);
@@ -85,7 +94,7 @@ export default function NewDealScreen() {
   // the seller's address is the pickup and the buyer's is the drop-off, so "your" side depends on the role
   const placeRow = (kind: 'pickup' | 'dropoff', value: Place | null) => {
     const mine = (kind === 'pickup') === (role === 'seller');
-    const label = kind === 'pickup' ? `Pick up from (${mine ? 'your' : 'the seller’s'} address)` : `Deliver to (${mine ? 'your' : 'the buyer’s'} address)`;
+    const label = kind === 'pickup' ? `From (${mine ? 'your' : 'the seller’s'} address)` : `To (${mine ? 'your' : 'the buyer’s'} address)`;
     return (
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => setAddressSheet(kind)} style={styles.place}>
         {kind === 'pickup' ? <CircleDot size={20} color={colors.primary} /> : <MapPin size={20} color={colors.primary} />}
@@ -138,33 +147,55 @@ export default function NewDealScreen() {
         You send them the invite code. They see the same terms and have to accept them before anyone pays.
       </Text>
 
-      <Text variant="heading">Delivery by a Vendo rider</Text>
+      <Text variant="heading">Delivery</Text>
       <Card style={{ paddingVertical: 0 }}>
         {placeRow('pickup', pickup)}
         <View style={[styles.rule, { backgroundColor: colors.line }]} />
         {placeRow('dropoff', dropoff)}
       </Card>
       {err('pickup') || err('dropoff') ? <Text variant="small" color="danger">{err('pickup') ?? err('dropoff')}</Text> : null}
-      {quote.isFetching ? (
-        <View style={styles.inline}>
-          <ActivityIndicator size="small" color={colors.primary} />
-          <Text variant="small" color="muted">Working out the delivery price…</Text>
+      {pickup && dropoff ? (
+        <View style={{ gap: spacing.sm }} accessibilityRole="radiogroup">
+          {quote.isFetching ? (
+            <View style={styles.inline}>
+              <ActivityIndicator size="small" color={colors.primary} />
+              <Text variant="small" color="muted">Checking if Vendo delivers there…</Text>
+            </View>
+          ) : (
+            <OptionRow
+              title={vendoAvailable ? `Vendo delivery · ${formatNaira(q.feeKobo)}` : 'Vendo delivery · not available'}
+              subtitle={
+                q
+                  ? q.scope === 'interstate'
+                    ? `A Vendo rider takes it from ${q.pickupCity} to ${q.dropoffCity}, with photos at pickup and delivery.`
+                    : `A Vendo rider delivers it within ${q.pickupCity}${q.distanceM ? ` (about ${Math.max(1, Math.round(q.distanceM / 1000))} km)` : ''}, with photos at pickup and delivery.`
+                  : `${quote.error?.message ?? 'Vendo doesn’t deliver between these addresses yet.'} Choose your own delivery instead.`
+              }
+              selected={method === 'vendo'}
+              onPress={() => vendoAvailable && setMethod('vendo')}
+            />
+          )}
+          <OptionRow
+            title="Seller arranges delivery"
+            subtitle="A courier, a park waybill or by hand. No Vendo delivery fee. The seller adds the courier’s details and the buyer confirms when it arrives."
+            selected={method === 'own'}
+            onPress={() => setMethod('own')}
+          />
         </View>
-      ) : quote.isError ? (
-        <Text variant="small" color="danger">{quote.error.message}</Text>
-      ) : q ? (
-        <Text variant="small" color="muted">
-          {q.scope === 'interstate'
-            ? `Interstate delivery, ${q.pickupCity} to ${q.dropoffCity}: ${formatNaira(q.feeKobo)}.`
-            : `Delivery within ${q.pickupCity}${q.distanceM ? `, about ${Math.max(1, Math.round(q.distanceM / 1000))} km` : ''}: ${formatNaira(q.feeKobo)}.`}
-        </Text>
       ) : null}
+      {err('delivery') ? <Text variant="small" color="danger">{err('delivery')}</Text> : null}
       <Text variant="small" color="subtle">
-        The {other} only sees the city, never your exact address. They see their own address so they can check it. The rider gets both after payment.
+        {method === 'own'
+          ? `The ${other} only sees the area, never your exact address. The seller sees the buyer’s address after payment so they can send it.`
+          : `The ${other} only sees the city, never your exact address. They see their own address so they can check it. The rider gets both after payment.`}
       </Text>
 
-      <Text variant="heading">Who pays delivery?</Text>
-      <Segmented options={(['buyer', 'seller', 'split'] as FeePayer[]).map((v) => ({ value: v, label: feePayerLabels[v] }))} value={deliveryPaidBy} onChange={setDeliveryPaidBy} />
+      {method === 'vendo' ? (
+        <>
+          <Text variant="heading">Who pays delivery?</Text>
+          <Segmented options={(['buyer', 'seller', 'split'] as FeePayer[]).map((v) => ({ value: v, label: feePayerLabels[v] }))} value={deliveryPaidBy} onChange={setDeliveryPaidBy} />
+        </>
+      ) : null}
 
       {err('sellerShare') ? <Text variant="small" color="danger">{err('sellerShare')}</Text> : null}
 
@@ -204,7 +235,7 @@ export default function NewDealScreen() {
 
       <AddressSheet
         visible={addressSheet !== null}
-        title={addressSheet === 'pickup' ? 'Pick up from' : 'Deliver to'}
+        title={addressSheet === 'pickup' ? 'Where the item is now' : 'Where it should go'}
         onClose={() => setAddressSheet(null)}
         onSelect={(p) => (addressSheet === 'pickup' ? setPickup(p) : setDropoff(p))}
       />

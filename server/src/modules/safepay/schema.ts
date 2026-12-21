@@ -13,7 +13,8 @@ export const transitions: Record<DealStatus, readonly DealStatus[]> = {
   awaiting_payment: ['payment_processing','funded','cancelled'],
   payment_processing: ['funded','awaiting_payment'],
   funded: ['preparing','disputed'],
-  preparing: ['ready_for_collection','disputed'],
+  // own delivery skips collection: the seller sends it and it's on its way
+  preparing: ['ready_for_collection','in_transit','disputed'],
   ready_for_collection: ['in_transit','disputed'],
   in_transit: ['delivered_inspection','disputed'],
   delivered_inspection: ['release_pending','disputed'],
@@ -108,12 +109,20 @@ export const placeSchema = z.strictObject({
 });
 export type Place = z.infer<typeof placeSchema>;
 export const deliveryScopeSchema = z.enum(['within_state','interstate']);
+/** vendo: Vendo delivers (where it's available). own: the seller sends it another way, with no Vendo delivery fee. */
+export const deliveryMethodSchema = z.enum(['vendo','own']);
+export type DeliveryMethod = z.infer<typeof deliveryMethodSchema>;
 export const deliveryQuoteInputSchema = z.strictObject({ pickup: placeSchema, dropoff: placeSchema });
 export const deliveryQuoteSchema = z.object({
   scope: deliveryScopeSchema, fee_kobo: z.number().int(), distance_m: z.number().int().nullable(),
   pickup_city: z.object({ id: z.uuid(), name: z.string() }), dropoff_city: z.object({ id: z.uuid(), name: z.string() }),
 });
 export type DeliveryQuote = z.infer<typeof deliveryQuoteSchema>;
+/** What a new deal stores about delivery. Own delivery may be outside Vendo's cities, so cities and scope can be null. */
+export type DealDelivery = {
+  method: DeliveryMethod; scope: DeliveryQuote['scope'] | null; fee_kobo: number; distance_m: number | null;
+  pickup_city_id: string | null; dropoff_city_id: string | null; pickup_area: string; dropoff_area: string;
+};
 
 export const createDealSchema = z.strictObject({
   role: roleSchema,
@@ -126,6 +135,7 @@ export const createDealSchema = z.strictObject({
   pickup: placeSchema,
   dropoff: placeSchema,
   delivery_paid_by: feePayerSchema,
+  delivery_method: deliveryMethodSchema.default('vendo'),
 });
 export type CreateDeal = z.infer<typeof createDealSchema>;
 
@@ -135,7 +145,8 @@ export type TermsBody = {
   item: { title: string; description: string; category: string };
   price_kobo: number; fee_kobo: number; fee_paid_by: FeePayer; buyer_pays_kobo: number; seller_gets_kobo: number;
   inspection_hours: number; pickup_area: string; dropoff_area: string;
-  delivery: { scope: DeliveryQuote['scope']; fee_kobo: number; paid_by: FeePayer; distance_m: number | null; pickup: Place; dropoff: Place };
+  // method is only present for own delivery, so the terms of Vendo-delivered deals hash exactly as before
+  delivery: { scope: DeliveryQuote['scope'] | null; fee_kobo: number; paid_by: FeePayer; distance_m: number | null; pickup: Place; dropoff: Place; method?: 'own' };
 };
 export function termsHash(body: TermsBody) {
   return createHash('sha256').update(JSON.stringify(body)).digest('hex');
@@ -145,8 +156,10 @@ const iso = z.string();
 /** Exact addresses are null for the person they don't belong to. */
 const placeView = z.object({ city: z.string(), address: z.string().nullable(), note: z.string().nullable() });
 export const deliveryViewSchema = z.object({
-  scope: deliveryScopeSchema, fee_kobo: z.number().int(), paid_by: feePayerSchema, distance_m: z.number().int().nullable(),
+  method: deliveryMethodSchema, scope: deliveryScopeSchema.nullable(), fee_kobo: z.number().int(), paid_by: feePayerSchema, distance_m: z.number().int().nullable(),
   pickup: placeView, dropoff: placeView,
+  /** own delivery, once the seller has sent it */
+  courier: z.object({ name: z.string(), tracking: z.string().nullable() }).nullable(),
 });
 export const partySchema = z.object({ name: z.string(), phone: z.string() });
 export const dealSchema = z.object({
@@ -185,6 +198,8 @@ export const invitePreviewSchema = z.object({
 });
 export type InvitePreview = z.infer<typeof invitePreviewSchema>;
 
+export const sentSchema = z.strictObject({ courier: text(2, 60), tracking: z.string().trim().max(100).default('') });
+
 export const createdDealSchema = z.object({ deal: dealSchema, invite: z.object({ code: z.string(), expires_at: iso }) });
 
 export const paymentStartSchema = z.object({ reference: z.string(), status: z.string(), authorization_url: z.string().nullable(), access_code: z.string().nullable(), amount_kobo: z.number().int() });
@@ -218,7 +233,7 @@ export const adminQueueSchema = z.enum(['disputes','approvals','holds','active',
 export type AdminQueue = z.infer<typeof adminQueueSchema>;
 export const adminDealSummarySchema = z.object({
   ref: z.string(), status: z.enum(statuses), title: z.string(), price_kobo: z.number().int(), buyer_pays_kobo: z.number().int(),
-  buyer: z.string().nullable(), seller: z.string().nullable(), on_hold: z.boolean(), delivery_scope: z.enum(['within_state','interstate']),
+  buyer: z.string().nullable(), seller: z.string().nullable(), on_hold: z.boolean(), delivery_scope: deliveryScopeSchema.nullable(), delivery_method: deliveryMethodSchema,
   dispute: z.object({ reason: z.string(), opened_at: z.string(), status: z.string() }).nullable(),
   awaiting_approval: z.number().int(), photos: z.number().int(),
   /** photos that look like one on another deal */
@@ -227,7 +242,7 @@ export const adminDealSummarySchema = z.object({
 export type AdminDealSummary = z.infer<typeof adminDealSummarySchema>;
 
 export interface SafePayRepository {
-  create(userId: string, input: CreateDeal, delivery: DeliveryQuote, invite: { codeHash: string; expiresAt: Date }): Promise<Deal>;
+  create(userId: string, input: CreateDeal, delivery: DealDelivery, invite: { codeHash: string; expiresAt: Date }): Promise<Deal>;
   settings(): Promise<SafePaySettings>;
   saveSettings(adminId: string, settings: SafePaySettings): Promise<SafePaySettings>;
   payoutBank(userId: string): Promise<z.infer<typeof payoutBankSchema> | null>;
@@ -260,6 +275,10 @@ export interface SafePayRepository {
   sellerAcknowledge(userId: string, ref: string): Promise<Deal>;
   /** within-state deals also get their rider job here, so `deliveryCode` makes the order's handover code */
   sellerReady(userId: string, ref: string, deliveryCode: (orderId: string) => { encrypted: string; hash: string }): Promise<Deal>;
+  /** own delivery: the seller sent it (courier and tracking), so it's on its way */
+  sellerSent(userId: string, ref: string, courier: string, tracking: string | null): Promise<Deal>;
+  /** own delivery: the buyer says it arrived, which starts the checking time */
+  buyerReceived(userId: string, ref: string): Promise<Deal>;
   riderJob(riderId: string, orderId: string): Promise<RiderJob | null>;
   /** checks the rider and the job's stage before any bytes are stored; returns the deal ref */
   riderEvidenceAllowed(riderId: string, orderId: string, kind: RiderEvidenceUpload['kind']): Promise<string>;

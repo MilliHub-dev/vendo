@@ -1,9 +1,9 @@
 import { Camera, Check } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { Deal, DealRole, DeliveryScope, Evidence, FeePayer } from '@/api/safepay';
+import type { Deal, DealRole, DeliveryMethod, DeliveryScope, Evidence, FeePayer } from '@/api/safepay';
 import { formatNaira, type Kobo } from '@/lib/money';
-import { categoryEmoji, dealStatusLabel, dealTone, milestones, milestonesDone, routeLabel, totalsOf } from '@/lib/safepay';
+import { categoryEmoji, dealStatusLabel, dealTone, milestonesDone, milestonesFor, routeLabel, totalsOf } from '@/lib/safepay';
 import { radius, spacing, useTheme } from '@/theme';
 
 import { Badge, Card, Text, Thumb } from './ui';
@@ -36,6 +36,7 @@ export function DealCard({ deal, onPress }: { deal: Deal; onPress: () => void })
 export function Milestones({ deal }: { deal: Deal }) {
   const { colors } = useTheme();
   const done = milestonesDone(deal.status);
+  const milestones = milestonesFor(deal.delivery.method);
   if (done === null) return null;
   return (
     <View style={styles.milestones} accessibilityLabel={`${done} of ${milestones.length} steps done`}>
@@ -66,7 +67,7 @@ export type MoneyTerms = {
   priceKobo: Kobo;
   feeKobo: Kobo;
   feePaidBy: FeePayer;
-  delivery?: { scope: DeliveryScope; feeKobo: Kobo; paidBy: FeePayer; pickup: { city: string }; dropoff: { city: string } } | null;
+  delivery?: { method?: DeliveryMethod; scope: DeliveryScope | null; feeKobo: Kobo; paidBy: FeePayer; pickup: { city: string }; dropoff: { city: string } } | null;
 };
 const payerNote = (p: FeePayer) => (p === 'split' ? ' (split)' : p === 'buyer' ? ' (buyer pays)' : ' (seller pays)');
 
@@ -78,7 +79,8 @@ export function MoneyBreakdown({ terms, role }: { terms: MoneyTerms; role?: Deal
     <Card>
       <MoneyRow label="Item price" value={formatNaira(priceKobo)} />
       <MoneyRow label={`Vendo Pay fee${payerNote(feePaidBy)}`} value={formatNaira(feeKobo)} />
-      {delivery ? <MoneyRow label={`Delivery, ${routeLabel(delivery)}${payerNote(delivery.paidBy)}`} value={formatNaira(delivery.feeKobo)} /> : null}
+      {delivery?.method === 'own' ? <MoneyRow label="Delivery, arranged by the seller" value="Not through Vendo" />
+        : delivery ? <MoneyRow label={`Delivery, ${routeLabel(delivery)}${payerNote(delivery.paidBy)}`} value={formatNaira(delivery.feeKobo)} /> : null}
       <View style={[styles.rule, { backgroundColor: colors.line }]} />
       <MoneyRow label="Buyer pays" value={formatNaira(t.buyerPays)} strong={role !== 'seller'} />
       <MoneyRow label="Seller receives" value={formatNaira(t.sellerGets)} strong={role === 'seller'} />
@@ -107,12 +109,14 @@ export function termsPoints(d: MoneyTerms & { inspectionHours: number }) {
   return [
     `The buyer pays ${formatNaira(buyerPays)} into a hold with Vendo’s payment partner. The seller can’t touch it yet.`,
     'The seller packs and seals the item, then photographs it in the Vendo app.',
-    del
+    del?.method === 'own'
+      ? `The seller sends it from ${del.pickup.city} to ${del.dropoff.city} their own way (a courier, a park waybill or by hand) and adds the courier’s details. Vendo doesn’t charge for delivery; any courier cost is between you. The buyer confirms in the app when it arrives.`
+      : del
       ? `A Vendo rider picks it up in ${del.pickup.city} and delivers it ${del.scope === 'interstate' ? `to ${del.dropoff.city}` : `within ${del.dropoff.city}`}. Delivery costs ${formatNaira(del.feeKobo)}, ${who}.`
       : 'A Vendo rider picks it up and delivers it.',
     `After delivery the buyer has ${d.inspectionHours} hours to check the item, then accepts it or reports a problem.`,
     'If no problem is reported in time, payment is released to the seller.',
-    `If there’s a problem, a Vendo dispute officer looks at the photos and decides whether to release or refund. A refund returns the item price (${formatNaira(d.priceKobo)}); the Vendo Pay fee and delivery aren’t refunded.`,
+    `If there’s a problem, a Vendo dispute officer looks at the photos and decides whether to release or refund. A refund returns the item price (${formatNaira(d.priceKobo)}); ${del?.method === 'own' ? 'the Vendo Pay fee isn’t refunded' : 'the Vendo Pay fee and delivery aren’t refunded'}.`,
     'Either person can cancel for free before payment.',
   ];
 }

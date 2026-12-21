@@ -54,11 +54,13 @@ export default function InviteScreen() {
 
       <Card style={{ gap: spacing.xs }}>
         <Text variant="caption" color="subtle">
-          {inv.yourRole === 'buyer' ? 'Delivered to you at' : 'Picked up from you at'}
+          {inv.yourRole === 'buyer' ? 'Delivered to you at' : inv.delivery.method === 'own' ? 'Sent from your address' : 'Picked up from you at'}
         </Text>
         <Text variant="bodyMedium">{(inv.yourRole === 'buyer' ? inv.delivery.dropoff : inv.delivery.pickup).address ?? '—'}</Text>
         <Text variant="small" color="muted">
-          {inv.delivery.scope === 'interstate'
+          {inv.delivery.method === 'own'
+            ? `The seller sends it from ${inv.delivery.pickup.city} to ${inv.delivery.dropoff.city} their own way (a courier, a park waybill or by hand). There’s no Vendo delivery fee.`
+            : inv.delivery.scope === 'interstate'
             ? `Interstate delivery, ${inv.delivery.pickup.city} to ${inv.delivery.dropoff.city}.`
             : `Delivery within ${inv.delivery.pickup.city}.`}{' '}
           If this address is wrong, don’t accept: ask {inv.from.name.split(' ')[0]} to start a new deal.

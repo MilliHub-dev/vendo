@@ -4,8 +4,8 @@ import { ApiError } from '../../lib/errors.js';
 import { NEAR_DUPLICATE_BITS } from './photo-hash.js';
 import type { PaymentMethod } from '../payments/schema.js';
 import {
-  buyerShare, canMove, dealFee, dealSchema, dealTotals, termsHash,
-  cameraOnlyKinds, type Actor, type CreateDeal, type EvidenceKind, type Deal, type DealStatus, type DeliveryCity, type DeliveryQuote, type InvitePreview, type Place, type ProviderCharge, type ProviderResult,
+  buyerShare, canMove, dealFee, fundedStatuses, dealSchema, dealTotals, termsHash,
+  cameraOnlyKinds, type Actor, type CreateDeal, type EvidenceKind, type Deal, type DealStatus, type DeliveryCity, type DealDelivery, type InvitePreview, type Place, type ProviderCharge, type ProviderResult,
   type SafePayIntent, type SafePayRepository, type TermsBody, type SafePaySettings, DEFAULT_SETTINGS, type AdminQueue, type AdminDealSummary, type RiderJob, type RiderEvidenceUpload,
 } from './schema.js';
 
@@ -13,9 +13,10 @@ type Row = {
   id: string; ref: string; created_by: string; buyer_id: string | null; seller_id: string | null;
   counterparty_name: string; counterparty_phone: string; title: string; description: string; category: string;
   price_kobo: string | number; fee_kobo: string | number; fee_paid_by: 'buyer'|'seller'|'split'; inspection_hours: number;
-  pickup_area: string; dropoff_area: string; pickup: Place; dropoff: Place; delivery_scope: 'within_state'|'interstate';
+  pickup_area: string; dropoff_area: string; pickup: Place; dropoff: Place; delivery_scope: 'within_state'|'interstate'|null;
+  delivery_method: 'vendo'|'own'; own_courier: string | null; own_tracking: string | null;
   distance_m: number | null; delivery_fee_kobo: string | number; delivery_paid_by: 'buyer'|'seller'|'split'; status: DealStatus; terms_version: number; inspection_ends_at: Date | null;
-  hold_reason: string | null; shipment_code: string | null; pickup_city_id: string; dropoff_city_id: string; created_at: Date;
+  hold_reason: string | null; shipment_code: string | null; pickup_city_id: string | null; dropoff_city_id: string | null; created_at: Date;
 };
 type Evidence = { id: string; kind: EvidenceKind; storage_path: string; mime: string; bytes: number; sha256: string; phash?: string | null; captured_at: string; location?: { lat: number; lng: number } | undefined; device_id?: string | undefined; in_app_capture: boolean };
 type Client = pg.PoolClient;
@@ -93,7 +94,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
         buyer('Payment confirmed', `Vendo is holding your money for ${item} until you accept the item.`),
       ],
       ready_for_collection: [buyer('Your item is packed', `The seller packed ${item}.${row.delivery_scope === 'within_state' ? ' A rider will collect it soon.' : ''}`)],
-      in_transit: [buyer('Your item is on its way', `${item} has been picked up and is on its way to you.`), seller('Item collected', `${item} was picked up from you.`)],
+      in_transit: row.delivery_method === 'own' ? [buyer('Your item was sent', `The seller sent ${item} with ${row.own_courier ?? 'their courier'}${row.own_tracking ? ` (tracking: ${row.own_tracking})` : ''}. When it arrives, tap “I’ve received it” in the app.`)] : [buyer('Your item is on its way', `${item} has been picked up and is on its way to you.`), seller('Item collected', `${item} was picked up from you.`)],
       delivered_inspection: [
         buyer('Delivered: check it now', `You have ${hours} hours to check ${item}. Accept it or report a problem; otherwise payment goes to the seller.`),
         seller('Item delivered', `${item} was delivered. You’re paid when the buyer accepts it, or after ${hours} hours.`),
@@ -144,13 +145,16 @@ export class PostgresSafePayRepository implements SafePayRepository {
     const own = (side: 'pickup'|'dropoff') => {
       if (viewer === null || viewer === row.created_by) return true;
       const owner = side === 'pickup' ? row.seller_id : row.buyer_id, other = side === 'pickup' ? row.buyer_id : row.seller_id;
-      return owner ? viewer === owner : viewer !== other;
+      if (owner ? viewer === owner : viewer !== other) return true;
+      // own delivery: the seller ships it, so they need the buyer's address once the buyer has paid
+      return side === 'dropoff' && row.delivery_method === 'own' && viewer === row.seller_id && fundedStatuses.includes(row.status);
     };
     const place = (side: 'pickup'|'dropoff') => {
       const p = row[side], city = side === 'pickup' ? row.pickup_area : row.dropoff_area;
       return own(side) ? { city, address: p.address, note: p.note || null } : { city, address: null, note: null };
     };
-    return { scope: row.delivery_scope, fee_kobo: Number(row.delivery_fee_kobo), paid_by: row.delivery_paid_by, distance_m: row.distance_m, pickup: place('pickup'), dropoff: place('dropoff') };
+    return { method: row.delivery_method, scope: row.delivery_scope, fee_kobo: Number(row.delivery_fee_kobo), paid_by: row.delivery_paid_by, distance_m: row.distance_m, pickup: place('pickup'), dropoff: place('dropoff'),
+      courier: row.own_courier ? { name: row.own_courier, tracking: row.own_tracking } : null };
   }
 
   private async blockers(client: Client, row: Row): Promise<string[]> {
@@ -192,7 +196,8 @@ export class PostgresSafePayRepository implements SafePayRepository {
     return { version, policy: 'safepay-terms-2026-12', ref: row.ref, item: { title: row.title, description: row.description, category: row.category },
       price_kobo: Number(row.price_kobo), fee_kobo: Number(row.fee_kobo), fee_paid_by: row.fee_paid_by, buyer_pays_kobo: t.buyer_pays_kobo, seller_gets_kobo: t.seller_gets_kobo,
       inspection_hours: row.inspection_hours, pickup_area: row.pickup_area, dropoff_area: row.dropoff_area,
-      delivery: { scope: row.delivery_scope, fee_kobo: Number(row.delivery_fee_kobo), paid_by: row.delivery_paid_by, distance_m: row.distance_m, pickup: row.pickup, dropoff: row.dropoff } };
+      delivery: { scope: row.delivery_scope, fee_kobo: Number(row.delivery_fee_kobo), paid_by: row.delivery_paid_by, distance_m: row.distance_m, pickup: row.pickup, dropoff: row.dropoff,
+        ...(row.delivery_method === 'own' ? { method: 'own' as const } : {}) } };
   }
 
   private async serialize(client: Client | pg.Pool, row: Row, userId: string, staff = false): Promise<Deal> {
@@ -230,7 +235,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
     });
   }
 
-  async create(userId: string, input: CreateDeal, delivery: DeliveryQuote, invite: { codeHash: string; expiresAt: Date }) {
+  async create(userId: string, input: CreateDeal, delivery: DealDelivery, invite: { codeHash: string; expiresAt: Date }) {
     return this.tx(async (client) => {
       const me = await this.profile(client, userId);
       if (me?.phone && me.phone === input.counterparty.phone) throw new ApiError(409, 'SELF_DEAL', 'You can’t start a deal with yourself.');
@@ -242,12 +247,12 @@ export class PostgresSafePayRepository implements SafePayRepository {
       const fee = dealFee(input.price_kobo, settings);
       const row = (await client.query<Row>(`INSERT INTO vendo_internal.safepay_deals(ref,created_by,buyer_id,seller_id,counterparty_name,counterparty_phone,title,description,category,
           price_kobo,fee_kobo,fee_paid_by,inspection_hours,pickup_area,dropoff_area,pickup,dropoff,pickup_city_id,dropoff_city_id,
-          delivery_scope,distance_m,delivery_fee_kobo,delivery_paid_by,status)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,'awaiting_counterparty') RETURNING *`,
+          delivery_scope,distance_m,delivery_fee_kobo,delivery_paid_by,delivery_method,status)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,'awaiting_counterparty') RETURNING *`,
         [newRef(), userId, input.role === 'buyer' ? userId : null, input.role === 'seller' ? userId : null, input.counterparty.name, input.counterparty.phone,
-          input.item.title, input.item.description, input.item.category, input.price_kobo, fee, input.fee_paid_by, input.inspection_hours, delivery.pickup_city.name, delivery.dropoff_city.name,
-          JSON.stringify(input.pickup), JSON.stringify(input.dropoff), delivery.pickup_city.id, delivery.dropoff_city.id,
-          delivery.scope, delivery.distance_m, delivery.fee_kobo, input.delivery_paid_by])).rows[0]!;
+          input.item.title, input.item.description, input.item.category, input.price_kobo, fee, input.fee_paid_by, input.inspection_hours, delivery.pickup_area, delivery.dropoff_area,
+          JSON.stringify(input.pickup), JSON.stringify(input.dropoff), delivery.pickup_city_id, delivery.dropoff_city_id,
+          delivery.scope, delivery.distance_m, delivery.fee_kobo, delivery.method === 'own' ? 'buyer' : input.delivery_paid_by, delivery.method])).rows[0]!;
       const body = this.termsBody(row, 1), hash = termsHash(body);
       await client.query('INSERT INTO vendo_internal.safepay_terms(deal_id,version,body,hash) VALUES($1,1,$2,$3)', [row.id, JSON.stringify(body), hash]);
       await client.query('INSERT INTO vendo_internal.safepay_acceptances(deal_id,version,user_id,hash) VALUES($1,1,$2,$3)', [row.id, userId, hash]);
@@ -531,14 +536,42 @@ export class PostgresSafePayRepository implements SafePayRepository {
 
   sellerAcknowledge(userId: string, ref: string) { return this.step(userId, ref, 'seller', 'funded', 'preparing', 'seller_acknowledged'); }
   /** Needs at least one packed-item photo. When the AI checker exists, it will need a passed (or staff-approved) one. */
+  /** the checks before the item leaves the seller, whichever way it's delivered */
+  private async readyToLeave(client: Client, row: Row, userId: string) {
+    if (row.status !== 'preparing') throw moved();
+    if (!(await client.query("SELECT 1 FROM vendo_internal.safepay_evidence WHERE deal_id=$1 AND kind='seller_item_photo'", [row.id])).rows[0])
+      throw new ApiError(409, 'PHOTO_REQUIRED', 'Take a photo of the packed item first.');
+    if (!(await client.query('SELECT 1 FROM vendo_internal.safepay_payout_banks WHERE profile_id=$1', [userId])).rows[0])
+      throw new ApiError(409, 'PAYOUT_BANK_REQUIRED', 'Add the bank account you want to be paid into first.');
+  }
+
+  async sellerSent(userId: string, ref: string, courier: string, tracking: string | null) {
+    return this.tx(async (client) => {
+      const row = await this.lockAs(client, userId, ref, 'seller');
+      if (row.delivery_method !== 'own') throw new ApiError(409, 'VENDO_DELIVERS', 'Vendo delivers this deal. Mark it ready for pickup instead.');
+      await this.readyToLeave(client, row, userId);
+      await client.query('UPDATE vendo_internal.safepay_deals SET own_courier=$2, own_tracking=$3 WHERE id=$1', [row.id, courier, tracking]);
+      row.own_courier = courier; row.own_tracking = tracking;
+      await this.move(client, row, 'in_transit', { id: userId, source: 'customer' }, 'seller_sent');
+      return this.serialize(client, row, userId);
+    });
+  }
+
+  async buyerReceived(userId: string, ref: string) {
+    return this.tx(async (client) => {
+      const row = await this.lockAs(client, userId, ref, 'buyer');
+      if (row.delivery_method !== 'own') throw new ApiError(409, 'VENDO_DELIVERS', 'Vendo records the delivery for this deal.');
+      if (row.status !== 'in_transit') throw moved();
+      await this.move(client, row, 'delivered_inspection', { id: userId, source: 'customer' }, 'buyer_confirmed_received', { inspection_ends_at: new Date(Date.now() + row.inspection_hours * 3_600_000) });
+      return this.serialize(client, row, userId);
+    });
+  }
+
   async sellerReady(userId: string, ref: string, deliveryCode: (orderId: string) => { encrypted: string; hash: string }) {
     return this.tx(async (client) => {
       const row = await this.lockAs(client, userId, ref, 'seller');
-      if (row.status !== 'preparing') throw moved();
-      if (!(await client.query("SELECT 1 FROM vendo_internal.safepay_evidence WHERE deal_id=$1 AND kind='seller_item_photo'", [row.id])).rows[0])
-        throw new ApiError(409, 'PHOTO_REQUIRED', 'Take a photo of the packed item first.');
-      if (!(await client.query('SELECT 1 FROM vendo_internal.safepay_payout_banks WHERE profile_id=$1', [userId])).rows[0])
-        throw new ApiError(409, 'PAYOUT_BANK_REQUIRED', 'Add the bank account you want to be paid into first.');
+      if (row.delivery_method === 'own') throw new ApiError(409, 'OWN_DELIVERY', 'You’re delivering this yourself. Mark it as sent with the courier’s details instead.');
+      await this.readyToLeave(client, row, userId);
       if (row.delivery_scope === 'within_state') await this.createRiderJob(client, row, deliveryCode);
       await this.move(client, row, 'ready_for_collection', { id: userId, source: 'customer' }, 'seller_marked_ready');
       return this.serialize(client, row, userId);
@@ -715,7 +748,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
       ORDER BY (d.status='disputed') DESC, COALESCE(x.opened_at, d.updated_at) ASC LIMIT $1`, [limit]);
     return rows.map((r) => ({
       ref: r.ref, status: r.status, title: r.title, price_kobo: Number(r.price_kobo), buyer_pays_kobo: this.totals(r).buyer_pays_kobo,
-      buyer: r.buyer_name ?? null, seller: r.seller_name ?? null, on_hold: !!r.hold_reason, delivery_scope: r.delivery_scope,
+      buyer: r.buyer_name ?? null, seller: r.seller_name ?? null, on_hold: !!r.hold_reason, delivery_scope: r.delivery_scope, delivery_method: r.delivery_method,
       dispute: r.dispute_reason ? { reason: r.dispute_reason, opened_at: (r.dispute_opened_at as Date).toISOString(), status: r.dispute_status } : null,
       awaiting_approval: Number(r.awaiting), photos: Number(r.photos), similar_photos: Number(r.similar), updated_at: (r.updated_at as Date).toISOString(),
     }));
@@ -779,8 +812,9 @@ export class PostgresSafePayRepository implements SafePayRepository {
   async openDispute(userId: string, ref: string, reason: string, details: string) {
     return this.tx(async (client) => {
       const row = await this.lockAs(client, userId, ref, 'buyer');
-      if (row.status !== 'delivered_inspection') throw moved();
-      if (row.inspection_ends_at && row.inspection_ends_at.getTime() <= Date.now()) throw new ApiError(409, 'INSPECTION_ENDED', 'The time to report a problem has ended.');
+      // own delivery: the buyer can also report a problem while it's on its way (e.g. it never arrives)
+      if (row.status !== 'delivered_inspection' && !(row.status === 'in_transit' && row.delivery_method === 'own')) throw moved();
+      if (row.status === 'delivered_inspection' && row.inspection_ends_at && row.inspection_ends_at.getTime() <= Date.now()) throw new ApiError(409, 'INSPECTION_ENDED', 'The time to report a problem has ended.');
       await client.query('INSERT INTO vendo_internal.safepay_disputes(deal_id,opened_by,reason,details) VALUES($1,$2,$3,$4)', [row.id, userId, reason, details]);
       await this.move(client, row, 'disputed', { id: userId, source: 'customer' }, `dispute_opened:${reason}`);
       return this.serialize(client, row, userId);

@@ -28,7 +28,7 @@ const steps = [
 
 const features = [
   { icon: ShieldCheck, title: "Money held until delivery", text: "Buyers don't pay into the unknown. Sellers know the money is there before they send anything." },
-  { icon: Truck, title: "Delivered by Vendo", text: "Every deal is delivered by a Vendo rider, within your state or between the cities we serve." },
+  { icon: Truck, title: "Vendo delivery or your own", text: "A Vendo rider delivers within your state or between the cities we serve. Anywhere else, the seller can use their own courier." },
   { icon: Camera, title: "Photos at every step", text: "The packed item, the pickup and the handover are photographed and kept with the deal." },
   { icon: Scale, title: "Real people decide disputes", text: "If something goes wrong, a Vendo officer reviews both sides and the photos before any money moves." },
   { icon: MapPinned, title: "Clear delivery prices", text: "Priced by distance within a state, and a set route price between cities. Shown before you agree." },

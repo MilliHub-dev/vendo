@@ -6,7 +6,7 @@ import { authenticate } from '../auth/routes.js';
 import type { AuthGateway } from '../auth/schema.js';
 import { methodSchema } from '../payments/schema.js';
 import { requireCompleteProfile, type ProfileService } from '../users/service.js';
-import { adminDealSummarySchema, adminQueueSchema, payoutBankInput, payoutBankSchema, settingsSchema, createDealSchema, createdDealSchema, dealSchema, evidenceUploadSchema, riderEvidenceUploadSchema, riderJobSchema, deliveryQuoteInputSchema, deliveryQuoteSchema, disputeReasonSchema, invitePreviewSchema, paymentStartSchema, type SafePayRepository } from './schema.js';
+import { sentSchema, adminDealSummarySchema, adminQueueSchema, payoutBankInput, payoutBankSchema, settingsSchema, createDealSchema, createdDealSchema, dealSchema, evidenceUploadSchema, riderEvidenceUploadSchema, riderJobSchema, deliveryQuoteInputSchema, deliveryQuoteSchema, disputeReasonSchema, invitePreviewSchema, paymentStartSchema, type SafePayRepository } from './schema.js';
 import { hashCode, normaliseCode, type SafePayService } from './service.js';
 
 /**
@@ -90,6 +90,10 @@ export function registerSafePayRoutes(app: FastifyInstance, auth: AuthGateway, p
     async (request) => { const c = await customer(request); return c.repository.sellerAcknowledge(c.userId, request.params.ref); });
   api.post('/v1/safepay/deals/:ref/ready', { schema: { ...tags, summary: 'Seller marks the item packed and ready for pickup.', params: ref, response: ok(dealSchema) } },
     async (request) => { const c = await customer(request); return c.service.markReady(c.userId, request.params.ref); });
+  api.post('/v1/safepay/deals/:ref/sent', { schema: { ...tags, summary: 'Own delivery: the seller sent the item (courier and tracking). Needs the packed-item photo and a payout account.', params: ref, body: sentSchema, response: ok(dealSchema) } },
+    async (request) => { const c = await customer(request); return c.service.markSent(c.userId, request.params.ref, request.body.courier, request.body.tracking); });
+  api.post('/v1/safepay/deals/:ref/received', { schema: { ...tags, summary: 'Own delivery: the buyer confirms it arrived, which starts the checking time.', params: ref, response: ok(dealSchema) } },
+    async (request) => { const c = await customer(request); return c.service.confirmReceived(c.userId, request.params.ref); });
   api.post('/v1/safepay/deals/:ref/accept-delivery', { schema: { ...tags, summary: 'Buyer accepts the item; payment is released to the seller.', params: ref, response: ok(dealSchema) } },
     async (request) => { const c = await customer(request); return c.repository.acceptDelivery(c.userId, request.params.ref); });
   api.post('/v1/safepay/deals/:ref/dispute', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } }, schema: { ...tags, params: ref, body: z.strictObject({ reason: disputeReasonSchema, details: z.string().trim().min(15).max(1000) }), response: ok(dealSchema) } },

@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Bike, Camera, Clock, Copy, Fingerprint, Lock, Phone, Share2 } from 'lucide-react-native';
+import { Bike, Camera, Clock, Copy, Fingerprint, Lock, Phone, Share2, Truck } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Share, StyleSheet, View } from 'react-native';
 
-import { useAcceptDelivery, useCancelDeal, useDeal, useNewInvite, usePayDeal, usePayoutBank, useSellerAcknowledge, useAddPhoto, useMarkReady, usePhotoUrl, type Deal, type PayChannel } from '@/api/safepay';
+import { useAcceptDelivery, useCancelDeal, useConfirmReceived, useMarkSent, useDeal, useNewInvite, usePayDeal, usePayoutBank, useSellerAcknowledge, useAddPhoto, useMarkReady, usePhotoUrl, type Deal, type PayChannel } from '@/api/safepay';
 import { EvidenceRow, firstName, localPhone, Milestones, MoneyBreakdown } from '@/components/safepay';
-import { Badge, Button, Card, IconButton, OptionRow, Row, Screen, SectionHeader, Sheet, Text, Thumb } from '@/components/ui';
+import { Badge, Button, Card, IconButton, Input, OptionRow, Row, Screen, SectionHeader, Sheet, Text, Thumb } from '@/components/ui';
 import { formatDateTime } from '@/lib/dates';
 import { formatNaira } from '@/lib/money';
 import { canCancelDeal, categoryEmoji, dealStatusLabel, dealTone, totalsOf, disputeReasons, nextStep, payChannelLabels, timeLeft } from '@/lib/safepay';
@@ -36,6 +36,11 @@ export default function DealScreen() {
   const [paying, setPaying] = useState(false);
   const [channel, setChannel] = useState<PayChannel>('transfer');
   const [camera, setCamera] = useState(false);
+  const markSent = useMarkSent();
+  const received = useConfirmReceived();
+  const [sending, setSending] = useState(false);
+  const [courier, setCourier] = useState('');
+  const [tracking, setTracking] = useState('');
   const now = useNow(deal?.status === 'delivered_inspection');
 
   if (isPending || !deal)
@@ -44,8 +49,10 @@ export default function DealScreen() {
   const buyer = deal.role === 'buyer';
   const other = firstName(deal.counterparty.name);
   const totals = totalsOf(deal);
-  const error = captureError ?? [pay, ack, markReady, accept, cancel, reinvite].find((m) => m.isError)?.error?.message;
+  const error = captureError ?? [pay, ack, markReady, markSent, received, accept, cancel, reinvite].find((m) => m.isError)?.error?.message;
   const sellerPhotos = deal.evidence.filter((e) => e.kind === 'seller_item_photo').length;
+  const own = deal.delivery.method === 'own';
+  const report = () => router.push({ pathname: '/pay/[ref]/dispute', params: { ref: deal.ref } });
   const shoot = async () => {
     setCaptureError(null);
     setCapturing(true);
@@ -72,6 +79,9 @@ export default function DealScreen() {
       return (
         <View style={styles.footerRow}>
           {sellerPhotos < 4 ? <Button title="Another photo" variant="secondary" icon={<Camera size={18} color={colors.heading} />} onPress={() => setCamera(true)} style={{ flex: 1 }} /> : null}
+          {own ? (
+            <Button title="I’ve sent it" style={{ flex: 1 }} onPress={() => setSending(true)} />
+          ) : (
           <Button
             title="Ready for pickup"
             loading={markReady.isPending}
@@ -86,12 +96,34 @@ export default function DealScreen() {
               })
             }
           />
+          )}
+        </View>
+      );
+    // own delivery: the buyer says when it arrives, or reports it if it never does
+    if (buyer && own && deal.status === 'in_transit')
+      return (
+        <View style={styles.footerRow}>
+          <Button title="Report a problem" variant="secondary" onPress={report} style={{ flex: 1 }} />
+          <Button
+            title="I’ve received it"
+            loading={received.isPending}
+            style={{ flex: 1 }}
+            onPress={() =>
+              confirm({
+                title: 'Has it arrived?',
+                message: `Your ${deal.inspectionHours} hours to check the item start now. If you don’t accept it or report a problem in that time, payment goes to ${other}.`,
+                confirmLabel: 'Yes, I have it',
+                cancelLabel: 'Not yet',
+                onConfirm: () => received.mutate(deal.ref),
+              })
+            }
+          />
         </View>
       );
     if (buyer && deal.status === 'delivered_inspection')
       return (
         <View style={styles.footerRow}>
-          <Button title="Report a problem" variant="secondary" onPress={() => router.push({ pathname: '/pay/[ref]/dispute', params: { ref: deal.ref } })} style={{ flex: 1 }} />
+          <Button title="Report a problem" variant="secondary" onPress={report} style={{ flex: 1 }} />
           <Button
             title="Accept item"
             loading={accept.isPending}
@@ -130,7 +162,7 @@ export default function DealScreen() {
         <Text variant="smallMedium" color="primary">
           What happens next
         </Text>
-        <Text>{nextStep(deal.status, deal.role, other)}</Text>
+        <Text>{nextStep(deal.status, deal.role, other, deal.delivery.method)}</Text>
         {deal.status === 'delivered_inspection' && deal.inspectionEndsAt ? (
           <View style={styles.inline}>
             <Clock size={16} color={colors.primary} />
@@ -210,6 +242,28 @@ export default function DealScreen() {
         </Card>
       ) : null}
 
+      {own && ['preparing', 'in_transit', 'delivered_inspection', 'disputed', 'release_pending', 'settled'].includes(deal.status) ? (
+        <Card>
+          <View style={styles.inline}>
+            <Truck size={18} color={colors.primary} />
+            <Text variant="bodyMedium" style={{ flex: 1 }}>
+              {deal.delivery.courier ? `Sent with ${deal.delivery.courier.name}` : 'The seller arranges delivery'}
+            </Text>
+          </View>
+          {deal.delivery.courier?.tracking ? (
+            <Text variant="small" color="muted" selectable>
+              Tracking or waybill number: <Text variant="smallMedium">{deal.delivery.courier.tracking}</Text>
+            </Text>
+          ) : null}
+          {!buyer && deal.delivery.dropoff.address ? (
+            <Text variant="small" color="muted" selectable>
+              Send it to {deal.counterparty.name}, {deal.delivery.dropoff.address}
+              {deal.delivery.dropoff.note ? ` (${deal.delivery.dropoff.note})` : ''}. Phone: {localPhone(deal.counterparty.phone)}
+            </Text>
+          ) : null}
+        </Card>
+      ) : null}
+
       {deal.dispute ? (
         <Card>
           <Text variant="bodyMedium">{disputeReasons.find((r) => r.value === deal.dispute!.reason)?.label}</Text>
@@ -245,7 +299,7 @@ export default function DealScreen() {
         <Row label="Deliver to" value={deal.delivery.dropoff.address ?? deal.delivery.dropoff.city} />
         <Row
           label="Delivery"
-          value={`${deal.delivery.scope === 'interstate' ? 'Interstate' : 'Within the state'}${deal.delivery.distanceM ? ` · about ${Math.max(1, Math.round(deal.delivery.distanceM / 1000))} km` : ''}`}
+          value={`${deal.delivery.method === 'own' ? 'Arranged by the seller' : deal.delivery.scope === 'interstate' ? 'Vendo, interstate' : 'Vendo, within the state'}${deal.delivery.distanceM ? ` · about ${Math.max(1, Math.round(deal.delivery.distanceM / 1000))} km` : ''}`}
         />
         <Row label="Time to check" value={`${deal.inspectionHours} hours after delivery`} />
         {deal.payment ? <Row label="Paid by" value={payChannelLabels[deal.payment.channel]} /> : null}
@@ -328,6 +382,25 @@ export default function DealScreen() {
         <Text variant="small" color="subtle">
           Your deal only moves on when the payment provider confirms the money arrived, not from a screenshot or receipt.
         </Text>
+      </Sheet>
+
+      <Sheet
+        visible={sending}
+        onClose={() => setSending(false)}
+        title="How did you send it?"
+        footer={
+          <Button
+            title="Confirm it’s sent"
+            loading={markSent.isPending}
+            onPress={() => {
+              if (courier.trim().length < 2) return;
+              markSent.mutate({ ref: deal.ref, courier: courier.trim(), tracking: tracking.trim() }, { onSuccess: () => setSending(false) });
+            }}
+          />
+        }>
+        <Text color="muted">The buyer sees these details so they can follow the package. Only confirm once it has left your hands.</Text>
+        <Input label="Courier or how you sent it" placeholder="e.g. GIG Logistics, a park waybill, by hand" value={courier} onChangeText={setCourier} maxLength={60} error={markSent.isError ? markSent.error.message : null} />
+        <Input label="Tracking or waybill number (optional)" placeholder="e.g. GIG-55012" value={tracking} onChangeText={setTracking} maxLength={100} autoCapitalize="characters" />
       </Sheet>
 
       <Sheet

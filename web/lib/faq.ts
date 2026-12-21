@@ -84,7 +84,7 @@ export const payFaqs: Faq[] = [
   },
   {
     q: "What does it cost?",
-    a: "A small Vendo Pay fee and the delivery fee. Both are shown in the terms before anyone agrees, and the deal says who pays each one: the buyer, the seller, or split 50/50.",
+    a: "A small Vendo Pay fee, plus the delivery fee when Vendo delivers. Both are shown in the terms before anyone agrees, and the deal says who pays each one: the buyer, the seller, or split 50/50.",
   },
   {
     q: "Is the fee refunded if the deal goes wrong?",
@@ -92,7 +92,7 @@ export const payFaqs: Faq[] = [
   },
   {
     q: "Can I use Vendo Pay between two states?",
-    a: "Yes. Deliveries within a state are priced by distance; deliveries between cities Vendo serves have a set route price. You see the delivery price as soon as both addresses are in.",
+    a: "Yes. Where Vendo delivers, deliveries within a state are priced by distance and deliveries between cities Vendo serves have a set route price; you see the price as soon as both addresses are in. Where Vendo doesn't deliver, or if you prefer, the seller can send it their own way (a courier, a park waybill or by hand) with no Vendo delivery fee, and the buyer confirms in the app when it arrives.",
   },
   {
     q: "How do I pay?",

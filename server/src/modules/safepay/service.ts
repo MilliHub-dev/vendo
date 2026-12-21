@@ -8,7 +8,7 @@ import { deliveryFee, insidePolygon } from '../food/pricing.js';
 import { pointSchema, type Routing } from '../food/schema.js';
 import { DeliveryCodes } from '../dispatch/codes.js';
 import type { TransferGateway } from '../finance/schema.js';
-import { EVIDENCE_MAX_BYTES, dealFee, dealTotals, paymentStartSchema, type EvidenceUpload, type RiderEvidenceUpload, type CreateDeal, type DeliveryCity, type DeliveryQuote, type Place, type ProviderResult, type SafePayProvider, type SafePayRepository } from './schema.js';
+import { EVIDENCE_MAX_BYTES, dealFee, dealTotals, paymentStartSchema, type EvidenceUpload, type RiderEvidenceUpload, type CreateDeal, type DealDelivery, type DeliveryCity, type DeliveryQuote, type Place, type ProviderResult, type SafePayProvider, type SafePayRepository } from './schema.js';
 import { photoHash } from './photo-hash.js';
 
 /** how far outside a city's service area an address still counts as that city's state (straight line) */
@@ -18,6 +18,11 @@ const kmBetween = (a: { lat: number; lng: number }, b: { lat: number; lng: numbe
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
   return 12_742 * Math.asin(Math.sqrt(h));
 };
+/** A short area for an address outside Vendo's cities, shown to the other person instead of the exact address. */
+export function areaOf(address: string) {
+  const parts = address.split(',').map((p) => p.trim()).filter((p) => p && !/^nigeria$/i.test(p) && !/^\d+$/.test(p));
+  return (parts.slice(-2).join(', ') || 'Nigeria').slice(0, 60);
+}
 const CODE_CHARS = 'ACDEFGHJKMNPQRTWXY34679'; // no 0/O, 1/I/L, 5/S, 8/B look-alikes
 const INVITE_HOURS = 72;
 export const normaliseCode = (code: string) => code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -58,6 +63,9 @@ export class SafePayService {
     const recipient = await this.transfers.recipient(input, resolved.account_name);
     return this.repository.savePayoutBank(userId, { bank_code: input.bank_code, last_four: input.account_number.slice(-4), account_name: resolved.account_name, recipient_code: recipient });
   }
+
+  markSent(userId: string, ref: string, courier: string, tracking: string) { return this.repository.sellerSent(userId, ref, courier, tracking || null); }
+  confirmReceived(userId: string, ref: string) { return this.repository.buyerReceived(userId, ref); }
 
   markReady(userId: string, ref: string) { return this.repository.sellerReady(userId, ref, (orderId) => this.codes.generate(orderId)); }
 
@@ -153,9 +161,25 @@ export class SafePayService {
     return { code, codeHash: hashCode(code), expiresAt };
   }
 
+  /**
+   * How the deal is delivered. Vendo delivery needs a price (it fails where Vendo doesn't deliver). Own delivery has
+   * no Vendo fee and works anywhere; its areas are the Vendo city when there is one, otherwise from the address.
+   */
+  private async dealDelivery(input: CreateDeal): Promise<DealDelivery> {
+    if (input.delivery_method === 'vendo') {
+      const q = await this.quoteDelivery(input.pickup, input.dropoff);
+      return { method: 'vendo', scope: q.scope, fee_kobo: q.fee_kobo, distance_m: q.distance_m, pickup_city_id: q.pickup_city.id, dropoff_city_id: q.dropoff_city.id,
+        pickup_area: q.pickup_city.name, dropoff_area: q.dropoff_city.name };
+    }
+    const cities = await this.repository.deliveryCities();
+    const from = this.cityOf(cities, input.pickup), to = this.cityOf(cities, input.dropoff);
+    return { method: 'own', scope: null, fee_kobo: 0, distance_m: null, pickup_city_id: from?.id ?? null, dropoff_city_id: to?.id ?? null,
+      pickup_area: from?.name ?? areaOf(input.pickup.address), dropoff_area: to?.name ?? areaOf(input.dropoff.address) };
+  }
+
   /** The invite code is returned once, here. Only its hash is stored. */
   async create(userId: string, input: CreateDeal) {
-    const delivery = await this.quoteDelivery(input.pickup, input.dropoff);
+    const delivery = await this.dealDelivery(input);
     if (dealTotals(input.price_kobo, dealFee(input.price_kobo, await this.repository.settings()), input.fee_paid_by, delivery.fee_kobo, input.delivery_paid_by).seller_gets_kobo <= 0)
       throw new ApiError(400, 'DELIVERY_EXCEEDS_PRICE', 'The seller’s share of the fees is more than the price. Let the buyer pay delivery or raise the price.');
     const invite = this.invite();
