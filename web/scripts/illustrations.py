@@ -13,8 +13,6 @@ import math
 import os
 import random
 
-import utils.transport
-import utils.session
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "public", "illustrations")
 C30 = math.cos(math.pi / 6)
