@@ -9,7 +9,7 @@ import { formatNaira } from "@/lib/money";
 
 import { Button, Input, Spinner } from "./ui";
 
-type Settings = { fee_bps: number; fee_min_kobo: number; fee_max_kobo: number; min_price_kobo: number; max_price_kobo: number; inspection_hours: number[] };
+type Settings = { fee_bps: number; fee_min_kobo: number; fee_max_kobo: number; min_price_kobo: number; max_price_kobo: number | null; inspection_hours: number[] };
 type Form = { feePercent: string; feeMin: string; feeMax: string; minPrice: string; maxPrice: string; hours: string };
 
 const naira = (kobo: number) => String(kobo / 100);
@@ -19,7 +19,7 @@ const fromSettings = (s: Settings): Form => ({
   feeMin: naira(s.fee_min_kobo),
   feeMax: naira(s.fee_max_kobo),
   minPrice: naira(s.min_price_kobo),
-  maxPrice: naira(s.max_price_kobo),
+  maxPrice: s.max_price_kobo === null ? "" : naira(s.max_price_kobo),
   hours: s.inspection_hours.join(", "),
 });
 
@@ -55,7 +55,8 @@ export function VendoPaySettings() {
     fee_min_kobo: toKobo(form.feeMin),
     fee_max_kobo: toKobo(form.feeMax),
     min_price_kobo: toKobo(form.minPrice),
-    max_price_kobo: toKobo(form.maxPrice),
+    // blank: no largest deal
+    max_price_kobo: form.maxPrice.trim() ? toKobo(form.maxPrice) : null,
     inspection_hours: [...new Set(hours)].sort((a, b) => a - b),
   };
   const bad = (v: number) => !Number.isFinite(v) || v < 0;
@@ -64,7 +65,10 @@ export function VendoPaySettings() {
     feeMin: bad(next.fee_min_kobo) ? "Enter an amount" : null,
     feeMax: bad(next.fee_max_kobo) ? "Enter an amount" : next.fee_max_kobo < next.fee_min_kobo ? "Can’t be less than the minimum fee" : null,
     minPrice: bad(next.min_price_kobo) || next.min_price_kobo < 10_000 ? "At least ₦100" : null,
-    maxPrice: bad(next.max_price_kobo) || next.max_price_kobo > 10_000_000_000 ? "At most ₦100,000,000" : next.max_price_kobo < next.min_price_kobo ? "Can’t be less than the smallest deal" : null,
+    maxPrice:
+      next.max_price_kobo === null ? null
+        : bad(next.max_price_kobo) || next.max_price_kobo > 100_000_000_000 ? "At most ₦1,000,000,000, or leave it blank for no limit"
+        : next.max_price_kobo < next.min_price_kobo ? "Can’t be less than the smallest deal" : null,
     hours: !hours.length || hours.length > 5 || hours.some((h) => !Number.isInteger(h) || h < 1 || h > 336) ? "1 to 5 whole numbers of hours, each 1 to 336, separated by commas" : null,
   };
   const valid = !Object.values(errors).some(Boolean);
@@ -95,7 +99,7 @@ export function VendoPaySettings() {
         <h3>Deals</h3>
         <div className="grid-2">
           <Input label="Smallest deal" prefix="₦" inputMode="numeric" value={form.minPrice} onChange={set("minPrice")} error={errors.minPrice} />
-          <Input label="Largest deal" prefix="₦" inputMode="numeric" value={form.maxPrice} onChange={set("maxPrice")} error={errors.maxPrice} />
+          <Input label="Largest deal" prefix="₦" inputMode="numeric" placeholder="No limit" hint="Leave blank for no limit" value={form.maxPrice} onChange={set("maxPrice")} error={errors.maxPrice} />
           <Input label="Checking times (hours)" hint="The buyer’s choices, e.g. 24, 48, 72" value={form.hours} onChange={set("hours")} error={errors.hours} />
         </div>
         {save.isError ? <p className="text-danger">{save.error.message}</p> : null}

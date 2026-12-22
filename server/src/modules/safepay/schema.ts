@@ -74,13 +74,14 @@ export const settingsSchema = z.strictObject({
   fee_min_kobo: z.number().int().min(0).max(100_000_000),
   fee_max_kobo: z.number().int().min(0).max(100_000_000),
   min_price_kobo: z.number().int().min(10_000).max(10_000_000_000),
-  max_price_kobo: z.number().int().min(10_000).max(10_000_000_000),
+  /** null: no largest deal */
+  max_price_kobo: z.number().int().min(10_000).max(100_000_000_000).nullable(),
   inspection_hours: z.array(z.number().int().min(1).max(336)).min(1).max(5),
 }).refine((v) => v.fee_min_kobo <= v.fee_max_kobo, { message: 'The minimum fee can’t be more than the maximum.', path: ['fee_min_kobo'] })
-  .refine((v) => v.min_price_kobo <= v.max_price_kobo, { message: 'The smallest deal can’t be more than the largest.', path: ['min_price_kobo'] })
+  .refine((v) => v.max_price_kobo === null || v.min_price_kobo <= v.max_price_kobo, { message: 'The smallest deal can’t be more than the largest.', path: ['min_price_kobo'] })
   .refine((v) => new Set(v.inspection_hours).size === v.inspection_hours.length, { message: 'Each checking time once.', path: ['inspection_hours'] });
 export type SafePaySettings = z.infer<typeof settingsSchema>;
-export const DEFAULT_SETTINGS: SafePaySettings = { fee_bps: 150, fee_min_kobo: 10_000, fee_max_kobo: 200_000, min_price_kobo: 100_000, max_price_kobo: 50_000_000, inspection_hours: [24, 48, 72] };
+export const DEFAULT_SETTINGS: SafePaySettings = { fee_bps: 150, fee_min_kobo: 10_000, fee_max_kobo: 200_000, min_price_kobo: 100_000, max_price_kobo: null, inspection_hours: [24, 48, 72] };
 /** The Vendo Pay fee for a price: `fee_bps` of it, kept between the minimum and maximum fee. */
 export function dealFee(priceKobo: number, s: Pick<SafePaySettings, 'fee_bps' | 'fee_min_kobo' | 'fee_max_kobo'> = DEFAULT_SETTINGS) {
   return Math.min(s.fee_max_kobo, Math.max(s.fee_min_kobo, Math.round(priceKobo * s.fee_bps / 10_000)));
@@ -128,7 +129,7 @@ export const createDealSchema = z.strictObject({
   role: roleSchema,
   item: z.strictObject({ title: text(3, 80), description: text(10, 500), category: categorySchema }),
   // checked against the admin-set limits when the deal is created
-  price_kobo: z.number().int().min(10_000).max(10_000_000_000),
+  price_kobo: z.number().int().min(10_000).max(100_000_000_000), // ₦1bn: a sanity ceiling, not a deal limit
   fee_paid_by: feePayerSchema,
   inspection_hours: z.number().int().min(1).max(336),
   counterparty: z.strictObject({ name: text(2, 60), phone }),

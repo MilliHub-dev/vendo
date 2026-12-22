@@ -177,7 +177,7 @@ test('Vendo Pay API/SQL: invite, verified funding, maker-checker refunds, auto-r
 
   // --- admin-set fee and limits ---
   const settings = (await call('bob', 'GET', '/v1/safepay/settings')).json();
-  assert.deepEqual(settings, { fee_bps: 150, fee_min_kobo: 10_000, fee_max_kobo: 200_000, min_price_kobo: 100_000, max_price_kobo: 50_000_000, inspection_hours: [24, 48, 72] });
+  assert.deepEqual(settings, { fee_bps: 150, fee_min_kobo: 10_000, fee_max_kobo: 200_000, min_price_kobo: 100_000, max_price_kobo: null, inspection_hours: [24, 48, 72] }, 'no largest deal by default');
   assert.equal((await call('bob', 'PUT', '/v1/admin/safepay/settings', settings)).statusCode, 403);
   assert.equal((await call('admin', 'PUT', '/v1/admin/safepay/settings', { ...settings, fee_min_kobo: 500_000 })).statusCode, 400, 'minimum fee above the maximum');
   const changed = (await call('admin', 'PUT', '/v1/admin/safepay/settings', { ...settings, fee_bps: 200, max_price_kobo: 5_000_000, inspection_hours: [48, 12] })).json();
@@ -187,11 +187,15 @@ test('Vendo Pay API/SQL: invite, verified funding, maker-checker refunds, auto-r
     role: 'seller', item: { title: 'PS5 controller', description: 'White, barely used, both triggers work.', category: 'electronics' }, price_kobo: 6_500_000, fee_paid_by: 'buyer',
     inspection_hours: 24, counterparty: { name: 'Bob', phone: '0814 045 4988' }, pickup: wuse, dropoff: gwarinpa, delivery_paid_by: 'buyer', ...body } });
   assert.equal((await tryDeal({})).json().error.code, 'PRICE_OUT_OF_RANGE', '₦65,000 is over the new ₦50,000 limit');
+  assert.equal((await tryDeal({ price_kobo: 50_000 })).json().error.code, 'PRICE_OUT_OF_RANGE', 'still a smallest deal');
   assert.equal((await tryDeal({ price_kobo: 4_000_000 })).json().error.code, 'INSPECTION_HOURS_NOT_OFFERED', '24 hours is no longer offered');
   const pricier = (await tryDeal({ price_kobo: 4_000_000, inspection_hours: 12 })).json();
   assert.equal(pricier.deal.fee_kobo, 80_000, '2% of ₦40,000');
   await call('alice', 'POST', `/v1/safepay/deals/${pricier.deal.ref}/cancel`);
   await call('admin', 'PUT', '/v1/admin/safepay/settings', settings);
+  const big = await tryDeal({ price_kobo: 2_500_000_000 });
+  assert.equal(big.statusCode, 200, big.body); // ₦25m: no largest deal
+  await call('alice', 'POST', `/v1/safepay/deals/${big.json().deal.ref}/cancel`);
 
   // --- create and invite ---
   assert.equal((await newDeal({ counterparty: { name: 'Me', phone: alice.phone } })).json().error.code, 'SELF_DEAL');
@@ -202,7 +206,7 @@ test('Vendo Pay API/SQL: invite, verified funding, maker-checker refunds, auto-r
   assert.equal(d1.terms.accepted_by_me, true); assert.equal(d1.invite.expires_at, invite.expires_at); assert.equal(d1.invite.code, undefined, 'the code is never returned again');
   assert.equal((await db.query('SELECT 1 FROM vendo_internal.safepay_invites WHERE code_hash=$1', [invite.code])).rows.length, 0, 'only a hash is stored');
   assert.equal((await call('bob', 'GET', `/v1/safepay/deals/${d1.ref}`)).statusCode, 404, 'not a party yet');
-  assert.equal((await call('alice', 'GET', `/v1/safepay/invites/${invite.code}`)).statusCode, 404, 'creator cannot open their own invite');
+  assert.equal((await call('alice', 'GET', `/v1/safepay/invites/${invite.code}`)).json().error.code, 'OWN_INVITE', 'the creator is told it’s their own invite');
   assert.deepEqual((await call('bob', 'GET', '/v1/safepay/invites/ZZZZZZZZ')).json().error.code, 'INVITE_NOT_FOUND');
   const preview = (await call('bob', 'GET', `/v1/safepay/invites/${invite.code.toLowerCase()}`)).json();
   assert.equal(preview.your_role, 'buyer'); assert.equal(preview.from.name, 'Alice Seller'); assert.equal(preview.buyer_pays_kobo, 6_777_500);

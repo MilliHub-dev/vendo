@@ -65,7 +65,7 @@ export default function NewDealScreen() {
     title: title.trim().length < 3 ? 'Say what the item is' : null,
     description: description.trim().length < 10 ? 'Describe it so you both agree on what’s being sold (condition, size, colour…)' : null,
     rules: !rules ? (settings.isError ? settings.error.message : 'Loading the Vendo Pay fee…') : null,
-    price: !rules ? null : priceKobo < rules.minPriceKobo ? `The lowest price is ${formatNaira(rules.minPriceKobo)}` : priceKobo > rules.maxPriceKobo ? `The highest price is ${formatNaira(rules.maxPriceKobo)}` : null,
+    price: !rules ? null : priceKobo < rules.minPriceKobo ? `The lowest price is ${formatNaira(rules.minPriceKobo)}` : rules.maxPriceKobo !== null && priceKobo > rules.maxPriceKobo ? `The highest price is ${formatNaira(rules.maxPriceKobo)}` : null,
     name: name.trim().length < 2 ? `Enter the ${other}’s name` : null,
     phone: !otherPhone ? 'Enter a valid Nigerian phone number' : null,
     pickup: !pickup ? 'Where is the item now?' : null,

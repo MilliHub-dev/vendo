@@ -24,6 +24,8 @@ type Client = pg.PoolClient;
 const notFound = () => new ApiError(404, 'DEAL_NOT_FOUND', 'Deal not found.');
 // Unknown, expired, revoked and used codes all get this same answer, so codes can't be probed.
 const inviteGone = () => new ApiError(404, 'INVITE_NOT_FOUND', 'That invite code isn’t valid or has expired.');
+// only the creator can get this answer, and they already know the code is theirs
+const ownInvite = () => new ApiError(409, 'OWN_INVITE', 'This is the invite for your own deal. Send the code to the other person; they enter it in their Vendo app.');
 const moved = () => new ApiError(409, 'DEAL_STATE_CHANGED', 'This deal has moved on. Refresh and try again.');
 const REF_CHARS = '0123456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const newRef = () => `VP-${new Date().getUTCFullYear()}-${Array.from({ length: 8 }, () => REF_CHARS[randomInt(REF_CHARS.length)]).join('')}`;
@@ -240,7 +242,8 @@ export class PostgresSafePayRepository implements SafePayRepository {
       const me = await this.profile(client, userId);
       if (me?.phone && me.phone === input.counterparty.phone) throw new ApiError(409, 'SELF_DEAL', 'You can’t start a deal with yourself.');
       const settings = await this.readSettings(client, true);
-      if (input.price_kobo < settings.min_price_kobo || input.price_kobo > settings.max_price_kobo)
+      if (input.price_kobo < settings.min_price_kobo) throw new ApiError(400, 'PRICE_OUT_OF_RANGE', `The lowest Vendo Pay price is ${naira(settings.min_price_kobo)}.`);
+      if (settings.max_price_kobo !== null && input.price_kobo > settings.max_price_kobo)
         throw new ApiError(400, 'PRICE_OUT_OF_RANGE', `Vendo Pay deals must be between ${naira(settings.min_price_kobo)} and ${naira(settings.max_price_kobo)}.`);
       if (!settings.inspection_hours.includes(input.inspection_hours))
         throw new ApiError(400, 'INSPECTION_HOURS_NOT_OFFERED', `Choose a checking time of ${settings.inspection_hours.join(', ')} hours.`);
@@ -265,7 +268,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
   private async readSettings(client: Client | pg.Pool, share = false): Promise<SafePaySettings> {
     const r = (await client.query(`SELECT * FROM vendo_internal.safepay_settings WHERE id${share ? ' FOR SHARE' : ''}`)).rows[0];
     if (!r) return DEFAULT_SETTINGS;
-    return { fee_bps: r.fee_bps, fee_min_kobo: Number(r.fee_min_kobo), fee_max_kobo: Number(r.fee_max_kobo), min_price_kobo: Number(r.min_price_kobo), max_price_kobo: Number(r.max_price_kobo),
+    return { fee_bps: r.fee_bps, fee_min_kobo: Number(r.fee_min_kobo), fee_max_kobo: Number(r.fee_max_kobo), min_price_kobo: Number(r.min_price_kobo), max_price_kobo: r.max_price_kobo === null ? null : Number(r.max_price_kobo),
       inspection_hours: [...(r.inspection_hours as number[])].sort((a, b) => a - b) };
   }
   settings() { return this.readSettings(this.pool); }
@@ -276,7 +279,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
       await client.query(`INSERT INTO vendo_internal.safepay_settings(id,fee_bps,fee_min_kobo,fee_max_kobo,min_price_kobo,max_price_kobo,inspection_hours,updated_by,updated_at)
         VALUES(true,$1,$2,$3,$4,$5,$6,$7,now()) ON CONFLICT(id) DO UPDATE SET fee_bps=$1,fee_min_kobo=$2,fee_max_kobo=$3,min_price_kobo=$4,max_price_kobo=$5,inspection_hours=$6,updated_by=$7,updated_at=now()`,
         [s.fee_bps, s.fee_min_kobo, s.fee_max_kobo, s.min_price_kobo, s.max_price_kobo, hours, adminId]);
-      await client.query("INSERT INTO vendo_internal.admin_actions(actor_id,action,target_id,reason) VALUES($1,'safepay_settings_changed',$1,$2)", [adminId, `Vendo Pay fee ${s.fee_bps / 100}% (${naira(s.fee_min_kobo)}–${naira(s.fee_max_kobo)}), deals ${naira(s.min_price_kobo)}–${naira(s.max_price_kobo)}, checking ${hours.join('/')} h`]);
+      await client.query("INSERT INTO vendo_internal.admin_actions(actor_id,action,target_id,reason) VALUES($1,'safepay_settings_changed',$1,$2)", [adminId, `Vendo Pay fee ${s.fee_bps / 100}% (${naira(s.fee_min_kobo)}–${naira(s.fee_max_kobo)}), deals from ${naira(s.min_price_kobo)}${s.max_price_kobo === null ? ' (no largest)' : ` to ${naira(s.max_price_kobo)}`}, checking ${hours.join('/')} h`]);
       return this.readSettings(client);
     });
   }
@@ -396,6 +399,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
   async previewInvite(codeHash: string, userId: string): Promise<InvitePreview> {
     const invite = await this.liveInvite(this.pool, codeHash, false);
     const row = (await this.pool.query<Row>('SELECT * FROM vendo_internal.safepay_deals WHERE id=$1', [invite.deal_id])).rows[0]!;
+    if (row.created_by === userId && row.status === 'awaiting_counterparty') throw ownInvite();
     if (row.status !== 'awaiting_counterparty' || row.created_by === userId) throw inviteGone();
     const creator = (await this.pool.query<{ name: string | null }>('SELECT name FROM public.profiles WHERE id=$1', [row.created_by])).rows[0];
     const terms = (await this.pool.query<{ hash: string }>('SELECT hash FROM vendo_internal.safepay_terms WHERE deal_id=$1 AND version=$2', [row.id, row.terms_version])).rows[0]!;
@@ -412,6 +416,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
     return this.tx(async (client) => {
       const invite = await this.liveInvite(client, codeHash, true);
       const row = (await client.query<Row>('SELECT * FROM vendo_internal.safepay_deals WHERE id=$1 FOR UPDATE', [invite.deal_id])).rows[0]!;
+      if (row.created_by === userId && row.status === 'awaiting_counterparty') throw ownInvite();
       if (row.status !== 'awaiting_counterparty' || row.created_by === userId) throw inviteGone();
       const terms = (await client.query<{ hash: string }>('SELECT hash FROM vendo_internal.safepay_terms WHERE deal_id=$1 AND version=$2', [row.id, row.terms_version])).rows[0]!;
       if (terms.hash !== hash) throw new ApiError(409, 'TERMS_CHANGED', 'The terms changed while you were reading. Open the invite again.');

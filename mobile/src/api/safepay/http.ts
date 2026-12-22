@@ -10,7 +10,7 @@ import type { Place } from '@/api/types';
 
 import type { CreateDealRequest, Deal, DealCategory, DealEvent, DealRole, DealStatus, Delivery, DeliveryMethod, DeliveryScope, DisputeReason, Evidence, EvidenceKind, FeePayer, InvitePreview, PayChannel, PayoutBank, SafePayApi } from './types';
 
-type SSettings = { fee_bps: number; fee_min_kobo: number; fee_max_kobo: number; min_price_kobo: number; max_price_kobo: number; inspection_hours: number[] };
+type SSettings = { fee_bps: number; fee_min_kobo: number; fee_max_kobo: number; min_price_kobo: number; max_price_kobo: number | null; inspection_hours: number[] };
 type SBank = { bank_code: string; last_four: string; account_name: string };
 const toBank = (b: SBank): PayoutBank => ({ bankCode: b.bank_code, lastFour: b.last_four, accountName: b.account_name });
 

@@ -168,6 +168,6 @@ export interface SafePayApi {
 }
 
 /** The fee and limits Vendo sets for new deals. */
-export type SafePaySettings = { feeBps: number; feeMinKobo: Kobo; feeMaxKobo: Kobo; minPriceKobo: Kobo; maxPriceKobo: Kobo; inspectionHours: number[] };
+export type SafePaySettings = { feeBps: number; feeMinKobo: Kobo; feeMaxKobo: Kobo; minPriceKobo: Kobo; /** null: no largest deal */ maxPriceKobo: Kobo | null; inspectionHours: number[] };
 /** Where a seller is paid. Only the last four digits are kept. */
 export type PayoutBank = { bankCode: string; lastFour: string; accountName: string };
