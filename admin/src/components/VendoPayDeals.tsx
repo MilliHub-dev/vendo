@@ -534,7 +534,7 @@ function AssignRider({ orderId, cityId, current, onDone }: { orderId: string; ci
   const [reason, setReason] = useState("");
   const riders = useQuery({
     queryKey: ["admin-riders", cityId],
-    queryFn: () => request<RiderOption[]>(`/v1/admin/riders?limit=100${cityId ? `&city_id=${cityId}` : ""}`),
+    queryFn: () => request<RiderOption[]>(`/v1/admin/riders?limit=50${cityId ? `&city_id=${cityId}` : ""}`),
   });
   const assign = useMutation({
     mutationFn: () => request(`/v1/admin/orders/${orderId}/reassign`, "POST", { rider_id: rider, reason: reason.trim() }),
