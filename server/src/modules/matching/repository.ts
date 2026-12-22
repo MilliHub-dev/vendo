@@ -59,8 +59,12 @@ export class PostgresMatchingRepository implements MatchingRepository {
   async review(actorId:string,riderId:string,status:'approved'|'rejected'|'suspended',note:string) {
     return this.transaction(async(client)=>{
       await this.actor(client,actorId,'admin');
-      const profile=(await client.query<{role:string}>('SELECT role FROM public.profiles WHERE id=$1 AND status=\'active\' AND onboarding_step=\'complete\' FOR NO KEY UPDATE',[riderId])).rows[0];
-      if(!profile||!['customer','rider'].includes(profile.role))throw new ApiError(409,'RIDER_REVIEW_NOT_ALLOWED','The applicant account is not eligible.');
+      const profile=(await client.query<{role:string;status:string;onboarding_step:string}>('SELECT role,status,onboarding_step FROM public.profiles WHERE id=$1 FOR NO KEY UPDATE',[riderId])).rows[0];
+      // say exactly why, so staff know what to fix
+      if(!profile)throw new ApiError(404,'RIDER_NOT_FOUND','Rider application not found.');
+      if(profile.status!=='active')throw new ApiError(409,'RIDER_REVIEW_NOT_ALLOWED',`The applicant's account is ${profile.status}, so it can't be approved. Reactivate the account first.`);
+      if(profile.onboarding_step!=='complete')throw new ApiError(409,'RIDER_REVIEW_NOT_ALLOWED','The applicant hasn’t finished setting up their account (name, phone and email). Ask them to finish sign-up in the rider app, then approve.');
+      if(!['customer','rider'].includes(profile.role))throw new ApiError(409,'RIDER_REVIEW_NOT_ALLOWED',profile.role==='admin'?'This account is a Vendo admin account. An admin account can’t also be a rider; the rider needs to apply with a different email or phone.':'This account runs a store on the vendor portal. A store account can’t also be a rider; the rider needs to apply with a different email or phone.');
       const row=(await client.query<RiderRow>('SELECT * FROM vendo_internal.riders WHERE profile_id=$1 FOR UPDATE',[riderId])).rows[0];
       if(!row)throw new ApiError(404,'RIDER_NOT_FOUND','Rider application not found.');
       if(await this.busy(client,riderId))throw new ApiError(409,'RIDER_HAS_ACTIVE_JOB','Resolve the active job before changing rider approval.');
