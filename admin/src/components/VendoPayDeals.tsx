@@ -31,6 +31,7 @@ type Detail = {
   price_kobo: number; fee_kobo: number; buyer_pays_kobo: number; seller_gets_kobo: number; inspection_hours: number; inspection_ends_at: string | null;
   delivery: { method?: "vendo" | "own"; scope: "within_state" | "interstate" | null; courier?: { name: string; tracking: string | null } | null; fee_kobo: number; paid_by: string; distance_m: number | null; pickup: Place; dropoff: Place };
   rider_job: { order_id: string; status: string; shipment_code: string | null; rider: { name: string; phone: string } | null } | null;
+  pickup_city_id: string | null;
   buyer: Person; seller: Person; hold_reason: string | null; shipment_code: string | null; photos: Photo[];
   dispute_detail: { reason: string; details: string; status: string; decision: string | null; rationale: string | null; decided_at: string | null; opened_at: string } | null;
   instructions: Instruction[]; ledger: { journal_id: string; account: string; direction: "debit" | "credit"; amount_kobo: number; source: string; posted_at: string }[];
@@ -377,6 +378,9 @@ function DealPanel({ ref_, onClose }: { ref_: string; onClose: () => void }) {
                 </Button>
               </>
             )}
+            {d.rider_job && ["searching_rider", "rider_assigned"].includes(d.rider_job.status) ? (
+              <AssignRider orderId={d.rider_job.order_id} cityId={d.pickup_city_id} current={d.rider_job.rider?.name ?? null} onDone={refresh} />
+            ) : null}
             {/* interstate deals, or a rider job that failed, are moved along by hand */}
             {d.status === "ready_for_collection" || d.status === "in_transit" ? (
               <>
@@ -516,5 +520,52 @@ function Photos({ photos }: { photos: Photo[] }) {
         </Modal>
       ) : null}
     </section>
+  );
+}
+
+type RiderOption = { id: string; name: string; city_id: string; approval: string; online: boolean; vehicle_type: string; plate_number: string; captured_at: string | null };
+
+/**
+ * Sends a chosen rider to the deal's pickup instead of waiting for matching. Only before pickup. The server checks
+ * the rider is approved, online, free and has a recent location near the pickup.
+ */
+function AssignRider({ orderId, cityId, current, onDone }: { orderId: string; cityId: string | null; current: string | null; onDone: () => void }) {
+  const [rider, setRider] = useState("");
+  const [reason, setReason] = useState("");
+  const riders = useQuery({
+    queryKey: ["admin-riders", cityId],
+    queryFn: () => request<RiderOption[]>(`/v1/admin/riders?limit=100${cityId ? `&city_id=${cityId}` : ""}`),
+  });
+  const assign = useMutation({
+    mutationFn: () => request(`/v1/admin/orders/${orderId}/reassign`, "POST", { rider_id: rider, reason: reason.trim() }),
+    onSuccess: () => {
+      setRider("");
+      setReason("");
+      onDone();
+    },
+  });
+  const options = (riders.data ?? []).filter((r) => r.approval === "approved").sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
+  return (
+    <>
+      <h3>{current ? "Change the rider" : "Assign a rider"}</h3>
+      <p className="muted">
+        {current ? `${current} has this pickup. ` : "No rider has accepted this pickup yet. "}
+        Choose an online rider to send them straight to it. They must be free, with a recent location near the pickup.
+      </p>
+      {riders.isError ? <p className="text-danger">{riders.error.message}</p> : null}
+      <select className="select" value={rider} onChange={(e) => setRider(e.target.value)} disabled={riders.isPending}>
+        <option value="">{riders.isPending ? "Loading riders…" : options.length ? "Choose a rider…" : "No approved riders in this city"}</option>
+        {options.map((r) => (
+          <option key={r.id} value={r.id} disabled={!r.online}>
+            {r.name} · {r.vehicle_type} {r.plate_number} · {r.online ? (r.captured_at ? `online, seen ${formatDateTime(r.captured_at)}` : "online") : "offline"}
+          </option>
+        ))}
+      </select>
+      <Input label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} hint="At least 10 characters. Recorded in the audit log." />
+      {assign.isError ? <p className="text-danger">{assign.error.message}</p> : null}
+      <Button variant="secondary" disabled={!rider || reason.trim().length < 10} loading={assign.isPending} onClick={() => assign.mutate()}>
+        {current ? "Change rider" : "Assign rider"}
+      </Button>
+    </>
   );
 }

@@ -380,7 +380,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
         in_app_capture: e.in_app_capture, location: e.capture_lat === null ? null : { lat: e.capture_lat, lng: e.capture_lng }, bytes: e.bytes, deleted: e.deleted,
         similar_to: e.similar_id ? { evidence_id: e.similar_id, deal_ref: e.similar_ref, kind: e.similar_kind, distance: e.similar_distance } : null }));
     const dispute = (await this.pool.query('SELECT reason,details,status,decision,rationale,decided_by,decided_at,opened_at FROM vendo_internal.safepay_disputes WHERE deal_id=$1', [row.id])).rows[0] ?? null;
-    return { ...deal, buyer_id: row.buyer_id, seller_id: row.seller_id, buyer: await person(row.buyer_id), seller: await person(row.seller_id),
+    return { ...deal, buyer_id: row.buyer_id, seller_id: row.seller_id, pickup_city_id: row.pickup_city_id, buyer: await person(row.buyer_id), seller: await person(row.seller_id),
       hold_reason: row.hold_reason, shipment_code: row.shipment_code, photos, dispute_detail: dispute, instructions, ledger };
   }
 

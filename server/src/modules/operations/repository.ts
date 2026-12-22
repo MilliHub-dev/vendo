@@ -82,6 +82,8 @@ export class PostgresOperationsRepository implements OperationsRepository {
             await c.query("UPDATE vendo_internal.matching_searches SET state='assigned',updated_at=now() WHERE order_id=$1", [id]);
             if (o.assigned_rider_id)
                 await c.query("SELECT vendo_internal.notify($1,$2,'order','Delivery reassigned','This delivery was reassigned. Open Vendo for details.',$3)", [o.assigned_rider_id, `reassign:${id}:${randomUUID()}`, id]);
+            // the new rider is told straight away; the job is already theirs
+            await c.query("SELECT vendo_internal.notify($1,$2,'order','New delivery assigned','Vendo assigned you a pickup. Open the rider app for the details.',$3)", [rider, `assigned:${id}:${randomUUID()}`, id]);
             await audit(c, user, 'order_reassigned', id);
             await c.query('INSERT INTO vendo_internal.reassignment_notes(order_id,actor_id,reason) VALUES($1,$2,$3)', [id, user, reason]);
             return serializeOrder((await c.query('SELECT * FROM public.orders WHERE id=$1', [id])).rows[0]!);
