@@ -42,7 +42,14 @@ export class PostgresAdminPortalRepository implements AdminPortalRepository {
           COALESCE(a.available_kobo,0) AS available_kobo,COALESCE(a.held_kobo,0) AS held_kobo
           FROM vendo_internal.riders r JOIN public.profiles p ON p.id=r.profile_id LEFT JOIN vendo_internal.rider_locations l ON l.rider_id=r.profile_id
           LEFT JOIN vendo_internal.earnings_accounts a ON a.kind='rider' AND a.entity_id=r.profile_id ORDER BY r.created_at DESC,r.profile_id`,
-        audits: `SELECT a.*,p.name AS actor_name,(SELECT x.reason FROM vendo_internal.admin_actions x WHERE x.actor_id=a.actor_id AND x.target_id=a.target_id AND x.action=a.action AND x.created_at=a.created_at LIMIT 1) AS reason FROM vendo_internal.catalog_audit a LEFT JOIN public.profiles p ON p.id=a.actor_id ORDER BY a.created_at DESC,a.id`,
+        // every admin action: catalog changes (with the reason when one was given) and actions recorded only with a reason
+        audits: `SELECT * FROM (
+          SELECT a.id,a.actor_id,a.action,a.target_id,a.created_at,p.name AS actor_name,(SELECT x.reason FROM vendo_internal.admin_actions x WHERE x.actor_id=a.actor_id AND x.target_id=a.target_id AND x.action=a.action AND x.created_at=a.created_at LIMIT 1) AS reason
+          FROM vendo_internal.catalog_audit a LEFT JOIN public.profiles p ON p.id=a.actor_id
+          UNION ALL
+          SELECT x.id,x.actor_id,x.action,x.target_id,x.created_at,p.name,x.reason FROM vendo_internal.admin_actions x LEFT JOIN public.profiles p ON p.id=x.actor_id
+          WHERE NOT EXISTS (SELECT 1 FROM vendo_internal.catalog_audit a WHERE a.actor_id=x.actor_id AND a.target_id=x.target_id AND a.action=x.action AND a.created_at=x.created_at)
+        ) audit ORDER BY created_at DESC,id`,
       };
       return (await c.query(queries[resource]+' LIMIT $1 OFFSET $2', ['menu','events'].includes(resource)?[limit,offset,id??null]:[limit,offset])).rows.map(serialize);
     });

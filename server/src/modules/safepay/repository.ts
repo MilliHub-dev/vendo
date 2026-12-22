@@ -308,6 +308,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
       await client.query(`INSERT INTO vendo_internal.safepay_instructions(deal_id,kind,amount_kobo,idempotency_key,status,reason,requested_by) VALUES($1,$2,$3,$4,'awaiting_approval',$5,$6)`,
         [ins.deal_id, ins.kind, ins.amount_kobo, `vp-${ins.kind}-${randomUUID()}`, ins.reason, adminId]);
       await client.query("INSERT INTO vendo_internal.safepay_events(deal_id,from_status,to_status,actor_id,source,reason) VALUES($1,$2,$2,$3,'admin',$4)", [row.id, row.status, adminId, `${ins.kind}_retried`]);
+      await this.audit(client, adminId, `safepay_${ins.kind}_retried`, row.id, `${row.ref}: asked again for the failed ${ins.kind} of ${naira(Number(ins.amount_kobo))}`);
       return { status: 'awaiting_approval' };
     });
   }
@@ -336,6 +337,9 @@ export class PostgresSafePayRepository implements SafePayRepository {
       await client.query(`INSERT INTO vendo_internal.safepay_interstate_rates(from_city_id,to_city_id,fee_kobo,is_active,updated_by) VALUES($1,$2,$3,$4,$5)
         ON CONFLICT (least(from_city_id,to_city_id), greatest(from_city_id,to_city_id)) DO UPDATE SET fee_kobo=EXCLUDED.fee_kobo, is_active=EXCLUDED.is_active, updated_by=EXCLUDED.updated_by, updated_at=now()`,
         [fromCityId, toCityId, feeKobo, active, adminId]);
+      const names = (await client.query<{ id: string; name: string }>('SELECT id,name FROM public.cities WHERE id = ANY($1::uuid[])', [[fromCityId, toCityId]])).rows;
+      const name = (id: string) => names.find((c) => c.id === id)?.name ?? id;
+      await this.audit(client, adminId, 'safepay_interstate_rate_set', fromCityId, `Vendo Pay delivery ${name(fromCityId)} ↔ ${name(toCityId)}: ${naira(feeKobo)}${active ? '' : ' (switched off)'}`);
     });
   }
 
@@ -800,6 +804,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
       if ((await client.query('SELECT 1 FROM vendo_internal.safepay_evidence_purges WHERE evidence_id=$1', [evidenceId])).rows[0])
         throw new ApiError(410, 'PHOTO_DELETED', 'This photo was deleted under Vendo’s retention schedule.');
       await client.query('INSERT INTO vendo_internal.safepay_evidence_views(evidence_id,viewer_id,as_staff) VALUES($1,$2,$3)', [evidenceId, viewerId, staff]);
+      if (staff) await this.audit(client, viewerId, 'safepay_photo_viewed', evidenceId, `${ev.ref}: opened a deal photo`);
       return { storage_path: ev.storage_path };
     });
   }
@@ -836,6 +841,11 @@ export class PostgresSafePayRepository implements SafePayRepository {
     });
   }
 
+  /** Shown in the admin portal's audit log: who did what to which deal, and why. */
+  private async audit(client: Client, adminId: string, action: string, targetId: string, reason: string) {
+    await client.query('INSERT INTO vendo_internal.admin_actions(actor_id,action,target_id,reason) VALUES($1,$2,$3,$4)', [adminId, action, targetId, reason.padEnd(10, '.').slice(0, 1000)]);
+  }
+
   private async adminCheck(client: Client, adminId: string, row?: Row) {
     if (!(await client.query("SELECT 1 FROM public.profiles WHERE id=$1 AND role='admin' AND status='active'", [adminId])).rows[0]) throw new ApiError(403, 'ADMIN_REQUIRED', 'Administrator access is required.');
     if (row && (row.buyer_id === adminId || row.seller_id === adminId)) throw new ApiError(403, 'CONFLICT_OF_INTEREST', 'You can’t act on a deal you are part of.');
@@ -853,6 +863,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
         if (row.status !== 'in_transit') throw moved();
         await this.move(client, row, 'delivered_inspection', { id: adminId, source: 'admin' }, 'delivered', { inspection_ends_at: new Date(Date.now() + row.inspection_hours * 3_600_000) });
       }
+      await this.audit(client, adminId, `safepay_marked_${step}`, row.id, `${row.ref}: marked ${step === 'collected' ? 'collected from the seller' : 'delivered to the buyer'} by hand`);
       return this.serialize(client, row, row.buyer_id!);
     });
   }
@@ -864,6 +875,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
       await client.query('UPDATE vendo_internal.safepay_deals SET hold_reason=$2, updated_at=now() WHERE id=$1', [row.id, reason]);
       await client.query('INSERT INTO vendo_internal.safepay_events(deal_id,from_status,to_status,actor_id,source,reason) VALUES($1,$2,$2,$3,$4,$5)', [row.id, row.status, adminId, 'admin', reason ? `hold_placed:${reason}` : 'hold_removed']);
       row.hold_reason = reason;
+      await this.audit(client, adminId, reason ? 'safepay_hold_placed' : 'safepay_hold_lifted', row.id, reason ? `${row.ref}: ${reason}` : `${row.ref}: hold lifted`);
       return this.serialize(client, row, row.buyer_id ?? row.created_by);
     });
   }
@@ -878,6 +890,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
       if (decision === 'release' && row.hold_reason) throw new ApiError(409, 'RELEASE_BLOCKED', 'Remove the hold before releasing payment.');
       await this.move(client, row, decision === 'release' ? 'release_pending' : 'refund_pending', { id: adminId, source: 'admin' }, `dispute_decided:${decision}`);
       await this.instruct(client, row, decision, `dispute_decided:${decision}`, adminId);
+      await this.audit(client, adminId, `safepay_dispute_${decision}`, row.id, `${row.ref}: ${rationale}`);
       return this.serialize(client, row, row.buyer_id!);
     });
   }
@@ -893,6 +906,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
       if (ins.status !== 'awaiting_approval') throw new ApiError(409, 'INSTRUCTION_STATE_CHANGED', 'This instruction is no longer waiting for approval.');
       if (ins.kind === 'release' && row.hold_reason) throw new ApiError(409, 'RELEASE_BLOCKED', 'Remove the hold before releasing payment.');
       await client.query("UPDATE vendo_internal.safepay_instructions SET status='approved', approved_by=$2, approved_at=now() WHERE id=$1", [id, adminId]);
+      await this.audit(client, adminId, `safepay_${ins.kind}_approved`, row.id, `${row.ref}: approved the ${ins.kind} (second approver)`);
       return { status: 'approved' };
     });
   }

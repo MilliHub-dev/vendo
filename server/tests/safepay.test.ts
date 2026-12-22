@@ -478,6 +478,11 @@ test('Vendo Pay API/SQL: invite, verified funding, maker-checker refunds, auto-r
   const ownSummary = (await call('admin', 'GET', '/v1/admin/safepay/deals?queue=all')).json().items.find((i: { ref: string }) => i.ref === own.ref);
   assert.deepEqual([ownSummary.delivery_method, ownSummary.delivery_scope], ['own', null]);
 
+  // --- every admin action shows in the audit log ---
+  const audited = new Set((await db.query<{ action: string }>("SELECT action FROM vendo_internal.admin_actions WHERE action LIKE 'safepay_%'")).rows.map((a) => a.action));
+  for (const action of ['safepay_settings_changed', 'safepay_interstate_rate_set', 'safepay_marked_collected', 'safepay_marked_delivered', 'safepay_dispute_refund', 'safepay_refund_approved', 'safepay_refund_retried', 'safepay_photo_viewed'])
+    assert.ok(audited.has(action), `${action} is in the audit log`);
+
   // --- the ledger is append-only and every journal balances ---
   await assert.rejects(() => db.query("UPDATE vendo_internal.safepay_ledger SET amount_kobo=1"), /append-only/);
   await assert.rejects(() => db.query("DELETE FROM vendo_internal.safepay_events"), /append-only/);
