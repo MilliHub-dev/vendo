@@ -28,8 +28,15 @@ export function useSavePayoutBank() {
 export const useDeals = () => useQuery({ queryKey: keys.deals, queryFn: () => safepay.listDeals() });
 /** while the deal waits on the payment provider, check again every few seconds */
 const waiting: Deal['status'][] = ['payment_processing', 'release_pending', 'refund_pending'];
+// a rider can be found or assigned, collect and deliver at any moment, so these refresh while the screen is open
+const moving: Deal['status'][] = ['ready_for_collection', 'in_transit'];
 export const useDeal = (ref: string) =>
-  useQuery({ queryKey: keys.deal(ref), queryFn: () => safepay.getDeal(ref), enabled: !!ref, refetchInterval: (q) => (q.state.data && waiting.includes(q.state.data.status) ? 4000 : false) });
+  useQuery({
+    queryKey: keys.deal(ref),
+    queryFn: () => safepay.getDeal(ref),
+    enabled: !!ref,
+    refetchInterval: (q) => (!q.state.data ? false : waiting.includes(q.state.data.status) ? 4000 : moving.includes(q.state.data.status) ? 15_000 : false),
+  });
 /** Delivery price for two places; refetched when either changes. */
 export const useDeliveryQuote = (pickup: Place | null, dropoff: Place | null) =>
   useQuery({
