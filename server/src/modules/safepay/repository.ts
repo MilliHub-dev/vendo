@@ -689,7 +689,26 @@ export class PostgresSafePayRepository implements SafePayRepository {
    * from the real handover. A cancelled or locked job puts the deal on hold for staff, once.
    */
   async syncRiderJobs(limit: number) {
-    let collected = 0, delivered = 0, held = 0;
+    let collected = 0, delivered = 0, held = 0, assigned = 0;
+    // Tell both people once per rider (a reassigned rider is announced again) while the item waits for collection.
+    const fresh = (await this.pool.query<{ ref: string; title: string; buyer_id: string; seller_id: string; shipment_code: string | null; rider_id: string; name: string | null; phone: string | null }>(
+      `SELECT d.ref,d.title,d.buyer_id,d.seller_id,d.shipment_code,o.assigned_rider_id AS rider_id,p.name,p.phone
+         FROM vendo_internal.safepay_deals d JOIN public.orders o ON o.safepay_deal_id=d.id JOIN public.profiles p ON p.id=o.assigned_rider_id
+        WHERE d.status='ready_for_collection' AND o.status='rider_assigned'
+          AND NOT EXISTS (SELECT 1 FROM public.notifications n WHERE n.profile_id=d.seller_id AND n.dedupe_key='safepay:'||d.ref||':rider:'||o.assigned_rider_id)
+        LIMIT $1`, [limit])).rows;
+    for (const r of fresh) await this.tx(async (client) => {
+      const key = `safepay:${r.ref}:rider:${r.rider_id}`, rider = r.name?.trim() || 'A Vendo rider';
+      const messages: [string, string, string][] = [
+        [r.seller_id, 'A rider is coming for your item', `${rider}${r.phone ? ` (${r.phone})` : ''} will collect ${r.title}.${r.shipment_code ? ` Make sure ${r.shipment_code} is written on the package.` : ''}`],
+        [r.buyer_id, 'A rider was assigned', `${rider} will collect ${r.title} from the seller and bring it to you.`],
+      ];
+      for (const [to, title, body] of messages) {
+        await client.query('SELECT vendo_internal.notify($1,$2,$3,$4,$5)', [to, key, 'safepay', title, body]);
+        await client.query('UPDATE public.notifications SET safepay_ref=$3 WHERE profile_id=$1 AND dedupe_key=$2', [to, key, r.ref]);
+      }
+      assigned++;
+    });
     const due = (await this.pool.query<{ ref: string }>(`SELECT d.ref FROM vendo_internal.safepay_deals d JOIN public.orders o ON o.safepay_deal_id=d.id
       WHERE (d.status='ready_for_collection' AND o.status IN ('picked_up','on_the_way','delivered'))
          OR (d.status='in_transit' AND o.status='delivered')
@@ -717,7 +736,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
         await this.move(client, row, 'delivered_inspection', rider, 'delivered', { inspection_ends_at: new Date(at.getTime() + row.inspection_hours * 3_600_000) }); delivered++;
       }
     });
-    return { collected, delivered, held };
+    return { collected, delivered, held, assigned };
   }
 
   /**

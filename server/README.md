@@ -309,6 +309,19 @@ Profile, order, intent and wallet locks serialize money mutations. A top-up cred
 
 ### Provider setup and processing
 
+### Payment provider: Whop or Paystack
+
+`PAYMENT_PROVIDER` chooses who takes customer payments and refunds (orders, wallet top-ups and Vendo Pay): `paystack` (default) or `whop`. **Payouts to riders, vendors and Vendo Pay sellers always use Paystack Transfers**, so `PAYSTACK_SECRET_KEY` stays set either way.
+
+With `PAYMENT_PROVIDER=whop`:
+
+- Set `WHOP_API_KEY` (server-only, with checkout, payment read and payment manage scopes), `WHOP_ACCOUNT_ID` (`biz_…`), and `WHOP_WEBHOOK_SECRET` (`ws_…`, shown once when the webhook is created). `WHOP_SANDBOX=true` uses Whop's sandbox; its keys and accounts are separate from production. Optional: `WHOP_PRODUCT_ID` (`prod_…`) to file every checkout under one Whop product. `PAYSTACK_CALLBACK_URL` is reused as the page Whop returns the customer to.
+- Create a Whop webhook to `https://<your-api-host>/v1/hooks/whop` for the `payment.succeeded`, `payment.failed` and `payment.pending` events. Signatures are checked with the whole `ws_…` secret as the HMAC key and a 5-minute window.
+- Each payment opens a Whop checkout (`/checkout_configurations`) in naira with our reference in its metadata; the checkout id is saved as the payment's `access_code`. The customer chooses card, bank transfer or OPay on Whop's page, so the method sent by the app is no longer enforced.
+- Whop can't search payments by our reference, so the webhook saves the Whop payment id as a hint (`vendo_internal.payment_provider_hints`). Nothing is credited from a webhook body: the worker fetches the payment from Whop and requires our reference, our checkout id, the exact amount and NGN. Without a hint it scans Whop payments made since the checkout opened.
+- Refunds: Vendo Pay refunds call Whop's refund endpoint with an idempotency key and are confirmed from the payment's refunded amount. For order refunds, refund in the Whop dashboard and reconcile with the `rf_…` refund id.
+- Not confirmed from Whop's docs, check with Whop before going live: that naira bank transfer and OPay appear on your account's checkout, and whether naira payments settle in naira or convert.
+
 1. Set `PAYSTACK_SECRET_KEY` to a test secret in your local environment. Keep it server-only. Optionally set an HTTPS `PAYSTACK_CALLBACK_URL` that your app can handle.
 2. Configure `https://<your-api-host>/v1/hooks/paystack` in the matching Paystack dashboard environment. The exact raw request body is authenticated using `x-paystack-signature` before parsing. Known charge events are persisted/deduplicated without storing card/account details; unknown references and unrelated event types are acknowledged without applying funds.
 3. Deploy a scheduled worker running `npm run payments:process` about once a minute alongside `npm run orders:process`. The payment worker polls up to 100 unsettled references per invocation, reserves polling slots before network requests, and settles up to 100 wallet refunds. Run enough batches for your traffic. Polling recovers missing/delayed webhooks and database/provider failures; all effects remain idempotent. Without Paystack configuration the command can still settle wallet refunds.

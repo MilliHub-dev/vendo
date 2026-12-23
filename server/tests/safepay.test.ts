@@ -10,6 +10,7 @@ import { readEnv } from '../src/config/env.js';
 import { PostgresProfileRepository } from '../src/modules/users/repository.js';
 import { PostgresSafePayRepository } from '../src/modules/safepay/repository.js';
 import { SafePayService, createSafePayProvider } from '../src/modules/safepay/service.js';
+import { createPaystackGateway } from '../src/integrations/paystack.js';
 import { PostgresOrderRepository } from '../src/modules/orders/repository.js';
 import { PostgresDispatchRepository } from '../src/modules/dispatch/repository.js';
 import { DeliveryCodes } from '../src/modules/dispatch/codes.js';
@@ -40,7 +41,7 @@ test('Vendo Pay on Paystack: payouts and refunds are never sent twice', async (t
     if (u.pathname === '/refund') return ok(refunds.filter((r) => r.transaction === u.searchParams.get('transaction')));
     const one = refunds.find((r) => `/refund/${r.id}` === u.pathname); return one ? ok(one) : new Response('{}', { status: 404 });
   }) as typeof fetch;
-  const p = createSafePayProvider({ configured: true } as never, transfers as never, 'sk_test_x');
+  const p = createSafePayProvider(createPaystackGateway('sk_test_x'), transfers as never);
   const first = await p.release({ deal_ref: 'VP-2026-AAAAAAAA', amount_kobo: 500_000, recipient_code: 'RCP_x' }, 'vp-release-key-0001');
   assert.deepEqual(first, { provider_ref: 'vp-release-key-0001', status: 'pending' });
   await p.release({ deal_ref: 'VP-2026-AAAAAAAA', amount_kobo: 500_000, recipient_code: 'RCP_x' }, 'vp-release-key-0001');
@@ -370,6 +371,11 @@ test('Vendo Pay API/SQL: invite, verified funding, maker-checker refunds, auto-r
   assert.equal((await orders.cancellation(bob.id, job.order_id)).reason, 'SAFEPAY_DELIVERY', 'the buyer can’t cancel the delivery order for a refund');
   // a rider accepts (matching is tested elsewhere): assign directly
   await db.query("UPDATE public.orders SET assigned_rider_id=$2, status='rider_assigned' WHERE id=$1", [job.order_id, rider.id]);
+  assert.equal((await service.process()).rider_assigned_notices, 1);
+  assert.equal((await service.process()).rider_assigned_notices, 0, 'told once per rider');
+  const told = (await db.query<{ profile_id: string; title: string; body: string; safepay_ref: string }>("SELECT profile_id,title,body,safepay_ref FROM public.notifications WHERE dedupe_key=$1 ORDER BY title", [`safepay:${third.deal.ref}:rider:${rider.id}`])).rows;
+  assert.deepEqual(told.map((n) => [n.profile_id, n.title, n.safepay_ref]), [[alice.id, 'A rider is coming for your item', third.deal.ref], [bob.id, 'A rider was assigned', third.deal.ref]]);
+  assert.match(told[0]!.body, new RegExp(job.shipment_code), 'the seller is reminded of the shipment code');
   const riderPhoto = async (kind: string, extra: Record<string, unknown> = {}) => call('rider', 'POST', `/v1/rider/safepay/jobs/${job.order_id}/evidence`, { kind, mime: 'image/jpeg', data_base64: await jpeg(), captured_at: new Date().toISOString(), in_app_capture: true, ...extra });
   assert.deepEqual((await call('rider', 'GET', `/v1/rider/safepay/jobs/${job.order_id}`)).json(), { ref: third.deal.ref, shipment_code: job.shipment_code, item: 'PS5 controller', photos: { coded: 0, delivery: 0 }, needs: 'rider_coded_photo' });
   assert.equal((await call('alice', 'GET', `/v1/rider/safepay/jobs/${job.order_id}`)).json().error.code, 'FORBIDDEN', 'riders only');

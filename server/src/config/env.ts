@@ -20,6 +20,13 @@ const schema = z.object({
   NOTIFICATION_REMINDER_MINUTES:z.coerce.number().int().min(1).max(1440).default(30),
   PAYSTACK_SECRET_KEY: z.preprocess((value) => value === '' ? undefined : value, z.string().regex(/^sk_(test|live)_[A-Za-z0-9]+$/).optional()),
   PAYSTACK_CALLBACK_URL: z.preprocess((value) => value === '' ? undefined : value, z.url().refine((value) => new URL(value).protocol === 'https:' && !new URL(value).username && !new URL(value).password).optional()),
+  // Who takes customer payments and refunds. Payouts (riders, vendors, Vendo Pay sellers) stay on Paystack Transfers.
+  PAYMENT_PROVIDER: z.enum(['paystack', 'whop']).default('paystack'),
+  WHOP_API_KEY: optionalText,
+  WHOP_ACCOUNT_ID: z.preprocess((value) => value === '' ? undefined : value, z.string().regex(/^biz_[A-Za-z0-9]+$/).optional()),
+  WHOP_WEBHOOK_SECRET: z.preprocess((value) => value === '' ? undefined : value, z.string().regex(/^ws_[A-Za-z0-9]+$/).optional()),
+  WHOP_PRODUCT_ID: z.preprocess((value) => value === '' ? undefined : value, z.string().regex(/^prod_[A-Za-z0-9]+$/).optional()),
+  WHOP_SANDBOX: z.enum(['true', 'false']).default('false'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
@@ -50,8 +57,8 @@ const schema = z.object({
   EMAIL_VERIFICATION_SECRET: z.preprocess((value) => value === '' ? undefined : value, z.string().min(32).optional()),
 }).superRefine((env, ctx) => {
   if(env.SUPABASE_SERVICE_ROLE_KEY&&!env.SUPABASE_URL)ctx.addIssue({code:'custom',path:['SUPABASE_SERVICE_ROLE_KEY'],message:'Storage requires the Supabase URL.'});
+  if(env.PAYMENT_PROVIDER==='whop'&&(!env.WHOP_API_KEY||!env.WHOP_ACCOUNT_ID||!env.WHOP_WEBHOOK_SECRET))ctx.addIssue({code:'custom',path:['PAYMENT_PROVIDER'],message:'Whop payments need WHOP_API_KEY, WHOP_ACCOUNT_ID and WHOP_WEBHOOK_SECRET.'});
   if(env.SAFEPAY_ENABLED==='true'&&!env.PAYSTACK_SECRET_KEY)ctx.addIssue({code:'custom',path:['SAFEPAY_ENABLED'],message:'Vendo Pay requires a configured Paystack key.'});
-  // release and refund are still sandbox stubs: real money must not go in until a partner's settlement API replaces them
   if(env.PAYSTACK_TRANSFERS_ENABLED==='true'&&!env.PAYSTACK_SECRET_KEY)ctx.addIssue({code:'custom',path:['PAYSTACK_TRANSFERS_ENABLED'],message:'Transfers require a configured Paystack key.'});
   if(Boolean(env.BREVO_WHATSAPP_SENDER)!==Boolean(env.BREVO_WHATSAPP_TEMPLATE_ID)||(env.BREVO_WHATSAPP_SENDER&&!env.BREVO_API_KEY))ctx.addIssue({code:'custom',path:['BREVO_WHATSAPP_SENDER'],message:'Configure API key, sender and approved template together.'});
   const fcm=[env.FCM_PROJECT_ID,env.FCM_CLIENT_EMAIL,env.FCM_PRIVATE_KEY].filter(Boolean).length;

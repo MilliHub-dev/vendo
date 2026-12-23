@@ -19,7 +19,7 @@ Vendo offers two services — food delivery (Food Court) and same-day motorcycle
 - Cities: ${cities}
 - Pricing: by distance and package size (document, small parcel, large parcel); price shown before booking
 - Delivery confirmation: one-time delivery code for dispatch orders
-- Payments: Paystack (card, bank transfer, USSD) and a Vendo Wallet in the app
+- Payments: Whop checkout (card, bank transfer, OPay) and a Vendo Wallet in the app
 - Contact: WhatsApp/phone ${site.phones.join(", ")}; email ${site.email}; social ${site.handle} (Instagram, TikTok, Facebook)
 
 ## Pages

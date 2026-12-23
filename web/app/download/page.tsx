@@ -17,7 +17,7 @@ export const metadata: Metadata = pageMetadata({
 const features = [
   { icon: MapPinned, title: "Live tracking", text: "Watch your rider move on the map in real time." },
   { icon: ShieldCheck, title: "Delivery codes", text: "Dispatch orders close only with your one-time code." },
-  { icon: Wallet, title: "Vendo Wallet", text: "Top up by card, bank transfer or USSD via Paystack." },
+  { icon: Wallet, title: "Vendo Wallet", text: "Top up by card, bank transfer or OPay through Whop." },
   { icon: CalendarClock, title: "Schedule ahead", text: "Book a pickup for later — we remind you 30 minutes before." },
   { icon: Bell, title: "Instant updates", text: "Push alerts at every step, plus optional WhatsApp confirmations." },
   { icon: HandCoins, title: "Vendo Pay", text: "Buy and sell safely: the payment is held until the item is delivered and checked." },

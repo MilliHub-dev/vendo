@@ -78,7 +78,7 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          Payments are processed by our payment partner, Paystack. You can pay by card, bank transfer, USSD or your Vendo Wallet balance. We do
+          Payments are processed by our payment partner, Whop. You can pay by card, bank transfer, OPay or your Vendo Wallet balance. Payouts to riders, vendors and Vendo Pay sellers are sent through Paystack. We do
           not store your full card details.
         </p>
         <ul>

@@ -76,7 +76,7 @@ export default function AboutPage() {
               <div><dt>Cities</dt><dd>{site.cities.join(", ")}</dd></div>
               <div><dt>Head office</dt><dd>{site.address}</dd></div>
               <div><dt>How to book</dt><dd>WhatsApp {site.phones[0]} or the Vendo app</dd></div>
-              <div><dt>Payments</dt><dd>Paystack (card, transfer, USSD) and Vendo Wallet</dd></div>
+              <div><dt>Payments</dt><dd>Whop (card, bank transfer, OPay) and Vendo Wallet</dd></div>
             </dl>
           </div>
         </div>

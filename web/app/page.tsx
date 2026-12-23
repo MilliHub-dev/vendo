@@ -265,7 +265,7 @@ export default function Home() {
               <span className="float-card__icon"><Wallet /></span>
               <div>
                 <strong>Vendo Wallet</strong>
-                <span>Top up by card, transfer or USSD with Paystack.</span>
+                <span>Top up by card, transfer or OPay through Whop.</span>
               </div>
             </div>
           </div>

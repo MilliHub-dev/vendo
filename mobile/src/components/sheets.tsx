@@ -1,7 +1,7 @@
 import { ApiError } from '@/api/http/request';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Building2, CalendarClock, CreditCard, LocateFixed, MapPin, Minus, Plus, Search, Star, Wallet, Zap } from 'lucide-react-native';
+import { CalendarClock, CreditCard, LocateFixed, MapPin, Minus, Plus, Search, Star, Wallet, Zap } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 // Sheets with their own form state render an inner component only while open, so the
 // state starts fresh each time without resetting it in an effect.
@@ -122,8 +122,13 @@ function PaymentSheetOpen({ value, totalKobo, onClose, onChange }: PaymentSheetP
       }>
       <View accessibilityRole="radiogroup" style={{ gap: spacing.sm }}>
         <OptionRow title="Vendo Wallet" subtitle={`Balance ${formatNaira(balance)}${short ? ' — not enough for this order' : ''}`} selected={choice === 'wallet'} onPress={() => setChoice('wallet')} left={icon(Wallet)} />
-        <OptionRow title="Debit card" subtitle="Pay securely with Paystack" selected={choice === 'card'} onPress={() => setChoice('card')} left={icon(CreditCard)} />
-        <OptionRow title="Bank transfer" subtitle="Transfer to a one-time account number" selected={choice === 'transfer'} onPress={() => setChoice('transfer')} left={icon(Building2)} />
+        <OptionRow
+          title="Pay online"
+          subtitle="Card, bank transfer or OPay on Whop’s secure checkout"
+          selected={choice === 'card' || choice === 'transfer'}
+          onPress={() => setChoice('card')}
+          left={icon(CreditCard)}
+        />
       </View>
       {short && choice === 'wallet' ? (
         <Button

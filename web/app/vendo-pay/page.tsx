@@ -19,7 +19,7 @@ export const metadata: Metadata = pageMetadata({
 
 const steps = [
   { title: "Agree the terms", text: "One of you starts a deal in the app and sends the other an invite code. You both see and accept the same item, price, fees and delivery." },
-  { title: "The buyer pays", text: "By card, transfer or USSD. Vendo holds the payment; the seller can see it's there before packing." },
+  { title: "The buyer pays", text: "By card, bank transfer or OPay. Vendo holds the payment; the seller can see it's there before packing." },
   { title: "The seller packs", text: "The seller photographs the packed item and marks it ready. A Vendo rider is sent to pick it up." },
   { title: "A Vendo rider delivers", text: "The rider photographs the package at pickup and at the handover, which needs the buyer's delivery code." },
   { title: "The buyer checks it", text: "The buyer has the checking time agreed in the deal to accept the item or report a problem." },

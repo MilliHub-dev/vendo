@@ -159,7 +159,7 @@ export const httpSafePay: SafePayApi = {
     inviteCodes.set(ref, invite);
     return invite;
   },
-  /** Opens Paystack, then asks the server to check with Paystack. The deal may still be confirming afterwards; the screen keeps checking. */
+  /** Opens the payment provider's checkout (Whop), then asks the server to check with the provider. The deal may still be confirming afterwards; the screen keeps checking. */
   async pay(ref, channel) {
     const payment = await request<SPayment>('POST', `${path(ref)}/pay`, { body: { method: channel }, idempotent: idempotencyKey() });
     if (payment.status !== 'succeeded') {

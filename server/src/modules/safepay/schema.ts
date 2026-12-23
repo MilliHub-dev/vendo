@@ -285,7 +285,7 @@ export interface SafePayRepository {
   riderEvidenceAllowed(riderId: string, orderId: string, kind: RiderEvidenceUpload['kind']): Promise<string>;
   addRiderEvidence(riderId: string, orderId: string, row: { id: string; kind: EvidenceKind; storage_path: string; mime: string; bytes: number; sha256: string; phash?: string | null; captured_at: string; location?: { lat: number; lng: number } | undefined; device_id?: string | undefined; in_app_capture: boolean }): Promise<RiderJob>;
   /** worker: move deals along as their rider job is picked up and delivered; hold them if the job fails */
-  syncRiderJobs(limit: number): Promise<{ collected: number; delivered: number; held: number }>;
+  syncRiderJobs(limit: number): Promise<{ collected: number; delivered: number; held: number; assigned: number }>;
   /** worker: photos whose deal closed more than `days` ago and whose file is still stored */
   photosToPurge(days: number, limit: number, now: Date): Promise<{ id: string; storage_path: string }[]>;
   photoPurged(id: string, days: number): Promise<void>;

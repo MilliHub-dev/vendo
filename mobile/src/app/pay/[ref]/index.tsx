@@ -6,7 +6,7 @@ import { ActivityIndicator, Linking, Share, StyleSheet, View } from 'react-nativ
 
 import { useAcceptDelivery, useCancelDeal, useConfirmReceived, useMarkSent, useDeal, useNewInvite, usePayDeal, usePayoutBank, useSellerAcknowledge, useAddPhoto, useMarkReady, usePhotoUrl, type Deal, type PayChannel } from '@/api/safepay';
 import { EvidenceRow, firstName, localPhone, Milestones, MoneyBreakdown } from '@/components/safepay';
-import { Badge, Button, Card, IconButton, Input, OptionRow, Row, Screen, SectionHeader, Sheet, Text, Thumb } from '@/components/ui';
+import { Badge, Button, Card, IconButton, Input, Row, Screen, SectionHeader, Sheet, Text, Thumb } from '@/components/ui';
 import { formatDateTime } from '@/lib/dates';
 import { formatNaira } from '@/lib/money';
 import { canCancelDeal, categoryEmoji, dealStatusLabel, dealTone, totalsOf, disputeReasons, nextStep, payChannelLabels, timeLeft } from '@/lib/safepay';
@@ -34,7 +34,8 @@ export default function DealScreen() {
   const cancel = useCancelDeal();
   const reinvite = useNewInvite();
   const [paying, setPaying] = useState(false);
-  const [channel, setChannel] = useState<PayChannel>('transfer');
+  // Whop's checkout offers card, transfer and OPay itself
+  const channel: PayChannel = 'card';
   const [camera, setCamera] = useState(false);
   const markSent = useMarkSent();
   const received = useConfirmReceived();
@@ -376,9 +377,7 @@ export default function DealScreen() {
           />
         }>
         <Text color="muted">The money goes into a hold, not to {other}. It’s released only after you accept the item or the {deal.inspectionHours}-hour check time ends.</Text>
-        {(Object.keys(payChannelLabels) as PayChannel[]).map((c) => (
-          <OptionRow key={c} title={payChannelLabels[c]} subtitle={c === 'transfer' ? 'Pay into a one-time account number' : c === 'ussd' ? 'Dial a code from your bank' : 'Visa, Mastercard or Verve'} selected={channel === c} onPress={() => setChannel(c)} />
-        ))}
+        <Text color="muted">You’ll pay by card, bank transfer or OPay on Whop’s secure checkout.</Text>
         <Text variant="small" color="subtle">
           Your deal only moves on when the payment provider confirms the money arrived, not from a screenshot or receipt.
         </Text>

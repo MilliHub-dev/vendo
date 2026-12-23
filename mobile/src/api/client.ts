@@ -96,7 +96,7 @@ export interface ApiClient {
   sendMessage(orderId: string, text: string): Promise<ChatMessage>;
 
   getWallet(): Promise<Wallet>;
-  /** Real backend: starts a Paystack payment and credits the wallet when the webhook confirms it. */
+  /** Real backend: starts a checkout payment and credits the wallet when the webhook confirms it. */
   topUp(amountKobo: number, channel: TopUpChannel): Promise<Wallet>;
   listNotifications(): Promise<AppNotification[]>;
 

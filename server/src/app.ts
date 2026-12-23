@@ -42,7 +42,8 @@ import { registerOrderRoutes } from './modules/orders/routes.js';
 
 import type { PaymentGateway, PaymentRepository } from './modules/payments/schema.js';
 import { PaymentService } from './modules/payments/service.js';
-import { registerPaymentRoutes, registerPaystackHook } from './modules/payments/routes.js';
+import { registerPaymentRoutes, registerPaystackHook, registerWhopHook } from './modules/payments/routes.js';
+import type { WhopStore } from './integrations/whop-store.js';
 
 import type { MatchingRepository } from './modules/matching/schema.js';
 import { registerMatchingRoutes } from './modules/matching/routes.js';
@@ -84,6 +85,7 @@ export interface Dependencies {
   matching: MatchingRepository;
   payments: PaymentRepository;
   paymentGateway: PaymentGateway;
+  whopStore?: WhopStore;
   orders: OrderRepository;
   addresses: AddressRepository;
   adminBroadcasts?: import('./modules/admin-portal/broadcasts.js').AdminBroadcasts;
@@ -197,6 +199,7 @@ export async function buildApp(env: Env, dependencies: Dependencies) {
   const safepay = dependencies.safepay && dependencies.safepayProvider ? new SafePayService(dependencies.safepay, dependencies.safepayProvider, { routing: dependencies.routing, storage: dependencies.safepayStorage, codeSecret: env.DISPATCH_DELIVERY_CODE_SECRET, photoRetentionDays: env.SAFEPAY_PHOTO_RETENTION_DAYS, transfers: dependencies.transferGateway }) : undefined;
   registerSafePayRoutes(app, dependencies.auth, profiles, env.SAFEPAY_ENABLED === 'true', dependencies.safepay, safepay, dependencies.safepay ?? dependencies.safepaySetup);
   await registerPaystackHook(app, env.PAYSTACK_SECRET_KEY, dependencies.payments,dependencies.finance,env.SAFEPAY_ENABLED === 'true' ? dependencies.safepay : undefined);
+  await registerWhopHook(app, env.WHOP_WEBHOOK_SECRET, dependencies.whopStore, dependencies.payments, env.SAFEPAY_ENABLED === 'true' ? dependencies.safepay : undefined);
   await registerSmsHook(app, env.SEND_SMS_HOOK_SECRET, dependencies.sms, dependencies.deliveries, dependencies.limits);
   app.addHook('onClose', async () => dependencies.close());
   return app;

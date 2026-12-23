@@ -12,7 +12,25 @@ export function createPaystackGateway(secret:string,callbackUrl?:string):Payment
       return result.data;
     } catch {throw new ApiError(503,'PAYMENT_PROVIDER_UNAVAILABLE','Payment verification is temporarily unavailable. Retry verification using the same reference.');}
   };
+  // Paystack refunds: list first so a retry after a timeout reports the earlier refund instead of sending a second one
+  const raw = async(path:string,body?:unknown)=>{
+    const res=await fetch(`https://api.paystack.co${path}`,{method:body?'POST':'GET',headers:{authorization:`Bearer ${secret}`,'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(8000)});
+    const json=await res.json().catch(()=>null) as {status?:boolean;data?:unknown}|null;
+    if(!res.ok||!json?.status)throw new ApiError(503,'PAYMENT_PROVIDER_UNAVAILABLE','The payment provider is temporarily unavailable.');
+    return json.data;
+  };
+  const refundRow=z.object({id:z.union([z.number(),z.string()]).transform(String),amount:z.number().int(),status:z.string()});
+  const refundStatus=(s:string)=>s==='processed'?'confirmed' as const:['failed','needs-attention'].includes(s)?'failed' as const:'pending' as const;
   return {
+    name:'paystack',
+    async refund(input,key) {
+      const existing=z.array(refundRow).safeParse(await raw(`/refund?transaction=${encodeURIComponent(input.payment_provider_id)}`));
+      const earlier=existing.success?existing.data.find((r)=>r.amount===input.amount_kobo&&r.status!=='failed'):undefined;
+      if(earlier)return {provider_ref:earlier.id,status:refundStatus(earlier.status)};
+      const made=refundRow.parse(await raw('/refund',{transaction:input.payment_provider_id,amount:input.amount_kobo,merchant_note:`${input.note} (${key})`}));
+      return {provider_ref:made.id,status:refundStatus(made.status)};
+    },
+    async refundStatus(providerRef) {return refundStatus(refundRow.parse(await raw(`/refund/${encodeURIComponent(providerRef)}`)).status);},
     async initialize(intent) {
       const result=await request('/transaction/initialize',{reference:intent.reference,email:intent.email,amount:String(intent.amount_kobo),currency:'NGN',channels:[channels[intent.method]],metadata:JSON.stringify({payment_id:intent.id,customer_id:intent.customer_id,order_id:intent.order_id,purpose:intent.purpose}),...(callbackUrl?{callback_url:callbackUrl}:{})});
       const parsed=z.object({reference:z.string(),access_code:z.string().min(1),authorization_url:z.url().refine((url)=>new URL(url).protocol==='https:')}).safeParse(result);

@@ -85,7 +85,7 @@ async function getMe(): Promise<{ me: SMe; user: User }> {
   return { me, user: { id: me.id, name: me.name ?? '', phone: me.phone ?? '', email: me.email ?? '', cityId: useCity.getState().city?.id ?? '', referralCode: referral?.code ?? '' } };
 }
 
-/** Pays for an order: from the wallet straight away, otherwise on Paystack's page, then confirms with the server. */
+/** Pays for an order: from the wallet straight away, otherwise on the payment provider's page, then confirms with the server. */
 async function pay(orderId: string, method: SOrder['payment_method']): Promise<void> {
   if (method === 'wallet') return void (await request('POST', `/v1/orders/${orderId}/pay/wallet`));
   const payment = await request<SPayment>('POST', '/v1/payments/orders', { body: { order_id: orderId }, idempotent: `pay-${orderId}` });

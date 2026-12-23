@@ -48,7 +48,7 @@ const sections: LegalSection[] = [
     body: (
       <p>
         Apple and App Store are trademarks of Apple Inc. Google Play and Google Maps are trademarks of Google LLC. WhatsApp, Instagram and Facebook
-        are trademarks of Meta Platforms, Inc. TikTok is a trademark of ByteDance Ltd. Paystack is a trademark of Paystack Payments Limited. Their
+        are trademarks of Meta Platforms, Inc. TikTok is a trademark of ByteDance Ltd. Whop is a trademark of Whop, Inc. Paystack is a trademark of Paystack Payments Limited. Their
         use here does not imply endorsement.
       </p>
     ),

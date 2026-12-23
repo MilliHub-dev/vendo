@@ -29,8 +29,14 @@ export interface VerifiedTransaction {
   customer:{email:string}; metadata:{payment_id:string;customer_id:string;order_id:string|null;purpose:string};
 }
 export interface VerifiedRefund { id:string; transaction:string; amount:number; currency:string; domain:'test'|'live'; status:string }
+export type RefundResult = { provider_ref:string; status:'pending'|'confirmed'|'failed' };
 export interface PaymentGateway {
   configured?:boolean;
+  /** 'paystack' or 'whop': shown to staff and in logs */
+  name?:string;
+  /** Refunds a verified charge (all or part). Safe to repeat with the same key: an earlier refund is reported, not repeated. */
+  refund?(input:{payment_provider_id:string;amount_kobo:number;note:string},key:string):Promise<RefundResult>;
+  refundStatus?(providerRef:string):Promise<RefundResult['status']>;
   initialize(intent:Intent):Promise<{reference:string;authorization_url:string;access_code:string}>;
   verify(reference:string):Promise<VerifiedTransaction>;
   verifyRefund(id:string):Promise<VerifiedRefund>;

@@ -37,7 +37,7 @@ const sections: LegalSection[] = [
           <tr><td>Account</td><td>Name, phone number, email, city, referral code.</td></tr>
           <tr><td>Orders</td><td>Pickup and delivery addresses, items, receiver name and phone, notes, ratings.</td></tr>
           <tr><td>Location</td><td>Delivery addresses you enter. For riders: live GPS location while online and on a trip.</td></tr>
-          <tr><td>Payments</td><td>Wallet transactions and payment references. Card details are handled by Paystack, not stored by Vendo.</td></tr>
+          <tr><td>Payments</td><td>Wallet transactions and payment references. Card and bank details are handled by Whop, not stored by Vendo. Payout bank details for riders, vendors and Vendo Pay sellers are verified through Paystack.</td></tr>
           <tr><td>Rider verification</td><td>Government ID, motorcycle registration, profile photo, bank account for payouts.</td></tr>
           <tr><td>Device</td><td>Device type, app version, push notification token, crash and diagnostic logs.</td></tr>
           <tr><td>Communications</td><td>Messages you send us on WhatsApp, email or in-app support.</td></tr>
@@ -66,7 +66,7 @@ const sections: LegalSection[] = [
         <p>We share only what is needed:</p>
         <ul>
           <li><strong>Riders and vendors</strong> — the name, phone number, address and order details required to fulfil your order.</li>
-          <li><strong>Service providers</strong> — payments (Paystack), maps (Google Maps), hosting and databases, push notifications (Firebase Cloud Messaging), SMS (e.g. Termii) and WhatsApp messaging providers.</li>
+          <li><strong>Service providers</strong> — payments (Whop) and payouts (Paystack), maps (Google Maps), hosting and databases, push notifications (Firebase Cloud Messaging), SMS (e.g. Termii) and WhatsApp messaging providers.</li>
           <li><strong>Authorities</strong> — where required by law or to protect the safety of our users.</li>
         </ul>
         <p>We do not sell your personal data. Some providers may process data outside Nigeria; where they do, we rely on safeguards permitted under the NDPA.</p>

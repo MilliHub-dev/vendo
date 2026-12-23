@@ -28,6 +28,9 @@ import { PostgresOrderRepository } from './modules/orders/repository.js';
 
 import { PostgresPaymentRepository } from './modules/payments/repository.js';
 import { createPaystackGateway } from './integrations/paystack.js';
+import { createWhopGateway } from './integrations/whop.js';
+import { whopStore } from './integrations/whop-store.js';
+import type { PaymentGateway } from './modules/payments/schema.js';
 
 import { PostgresMatchingRepository } from './modules/matching/repository.js';
 
@@ -62,6 +65,13 @@ export async function createDependencies(env: Env): Promise<Dependencies> {
     ? { serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY, send: async (email, code) => createBrevoEmailSender(brevoKey, brevoSender, env.BREVO_EMAIL_SENDER_NAME).send({ to: email, ...signInCodeEmail(code) }) }
     : undefined;
   const storage=env.SUPABASE_URL&&env.SUPABASE_SERVICE_ROLE_KEY?createObjectStorage(env.SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY,'vendo-public','vendo-documents'):unavailableStorage;
+  // customer payments and refunds: Paystack or Whop (PAYMENT_PROVIDER); payouts always use Paystack Transfers
+  const whop = pool && env.PAYMENT_PROVIDER === 'whop' && env.WHOP_API_KEY && env.WHOP_ACCOUNT_ID ? whopStore(pool) : undefined;
+  const checkoutGateway = (): PaymentGateway | undefined => whop && env.WHOP_API_KEY && env.WHOP_ACCOUNT_ID
+    ? createWhopGateway({ apiKey: env.WHOP_API_KEY, accountId: env.WHOP_ACCOUNT_ID, sandbox: env.WHOP_SANDBOX === 'true', lookup: whop.lookup,
+      ...(env.WHOP_PRODUCT_ID ? { productId: env.WHOP_PRODUCT_ID } : {}), ...(env.PAYSTACK_CALLBACK_URL ? { redirectUrl: env.PAYSTACK_CALLBACK_URL } : {}) })
+    : env.PAYMENT_PROVIDER === 'paystack' && env.PAYSTACK_SECRET_KEY ? createPaystackGateway(env.PAYSTACK_SECRET_KEY, env.PAYSTACK_CALLBACK_URL) : undefined;
+  const gateway = checkoutGateway();
   return {
     vendors:pool?new PostgresVendorRepository(pool):{portal:unavailable,register:unavailable,applications:unavailable,review:unavailable,withdraw:unavailable,stores:unavailable,store:unavailable,update:unavailable,orders:unavailable,order:unavailable,summary:unavailable},
     media:pool?new PostgresMediaRepository(pool,storage):{upload:unavailable,get:unavailable,download:unavailable},
@@ -80,9 +90,10 @@ export async function createDependencies(env: Env): Promise<Dependencies> {
     matching: pool ? new PostgresMatchingRepository(pool) : { register: unavailable, rider: unavailable, review: unavailable, presence: unavailable, locate: unavailable, currentOffer: unavailable, respond: unavailable, job: unavailable, savePolicy: unavailable, tracking: unavailable, retry: unavailable, cancelSearch: unavailable, queue: unavailable, process: unavailable },
     // fee, limits and interstate prices can be set up before Vendo Pay is switched on
     ...(pool ? { safepaySetup: new PostgresSafePayRepository(pool) } : {}),
-    ...(pool && env.SAFEPAY_ENABLED === 'true' && env.PAYSTACK_SECRET_KEY ? { safepay: new PostgresSafePayRepository(pool), safepayProvider: createSafePayProvider(createPaystackGateway(env.PAYSTACK_SECRET_KEY, env.PAYSTACK_CALLBACK_URL), createTransferGateway(env.PAYSTACK_SECRET_KEY), env.PAYSTACK_SECRET_KEY), safepayStorage: storage } : {}),
+    ...(pool && env.SAFEPAY_ENABLED === 'true' && env.PAYSTACK_SECRET_KEY ? { safepay: new PostgresSafePayRepository(pool), safepayProvider: createSafePayProvider(gateway ?? { configured: false, initialize: unavailable, verify: unavailable, verifyRefund: unavailable }, createTransferGateway(env.PAYSTACK_SECRET_KEY)), safepayStorage: storage } : {}),
     payments: pool ? new PostgresPaymentRepository(pool) : { prepare: unavailable, initialized: unavailable, review: unavailable, find: unavailable, apply: unavailable, wallet: unavailable, history: unavailable, checkout: unavailable, enqueue: unavailable, pending: unavailable, finishEvents: unavailable, refundWallets: unavailable, reconcileRefund: unavailable },
-    paymentGateway: env.PAYSTACK_SECRET_KEY ? createPaystackGateway(env.PAYSTACK_SECRET_KEY, env.PAYSTACK_CALLBACK_URL) : { configured: false, initialize: unavailable, verify: unavailable, verifyRefund: unavailable },
+    paymentGateway: gateway ?? { configured: false, initialize: unavailable, verify: unavailable, verifyRefund: unavailable },
+    ...(whop ? { whopStore: whop } : {}),
     ...(pool ? {adminPortal: new PostgresAdminPortalRepository(pool),adminBroadcasts:new AdminBroadcasts(pool)} : {}),
     ...(pool ? { riderApp: new PostgresRiderAppRepository(pool) } : {}),
     ...(env.PAYSTACK_SECRET_KEY ? { payoutBanks: createPaystackBanks(env.PAYSTACK_SECRET_KEY) } : {}),

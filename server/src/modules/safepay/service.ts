@@ -243,7 +243,7 @@ export class SafePayService {
         await this.repository.instructionSent(ins.id, 'unknown'); unknown++;
       }
     }
-    return { payments_verified: verified, payment_checks_failed: failed, ...swept, rider_jobs_collected: riders.collected, rider_jobs_delivered: riders.delivered, rider_jobs_held: riders.held, photos_deleted: photosDeleted, instructions_confirmed: confirmed, instructions_pending: sent, instructions_unknown: unknown };
+    return { payments_verified: verified, payment_checks_failed: failed, ...swept, rider_jobs_collected: riders.collected, rider_jobs_delivered: riders.delivered, rider_jobs_held: riders.held, rider_assigned_notices: riders.assigned, photos_deleted: photosDeleted, instructions_confirmed: confirmed, instructions_pending: sent, instructions_unknown: unknown };
   }
 }
 
@@ -253,30 +253,22 @@ export class SafePayService {
  * Every call is safe to repeat: a transfer's reference is the instruction's idempotency key (Paystack refuses a second
  * transfer with the same reference), and before refunding we look for a refund already made on that charge.
  */
-export function createSafePayProvider(gateway: PaymentGateway, transfers: TransferGateway, secret: string): SafePayProvider {
-  const call = async (path: string, body?: unknown) => {
-    const res = await fetch(`https://api.paystack.co${path}`, { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
-      ...(body ? { body: JSON.stringify(body) } : {}), redirect: 'error', signal: AbortSignal.timeout(8000) });
-    const json = await res.json().catch(() => null) as { status?: boolean; data?: unknown } | null;
-    if (!res.ok || !json?.status) throw new ApiError(503, 'PAYMENT_PROVIDER_UNAVAILABLE', 'The payment provider is temporarily unavailable.');
-    return json.data;
-  };
-  const refundRow = z.object({ id: z.union([z.number(), z.string()]).transform(String), amount: z.number().int(), status: z.string() });
-  const refundStatus = (s: string): ProviderResult['status'] => s === 'processed' ? 'confirmed' : ['failed', 'needs-attention'].includes(s) ? 'failed' : 'pending';
+export function createSafePayProvider(gateway: PaymentGateway, transfers: TransferGateway): SafePayProvider {
   const transferStatus = (s: string): ProviderResult['status'] => s === 'success' ? 'confirmed' : ['failed', 'reversed', 'abandoned', 'rejected', 'blocked'].includes(s) ? 'failed' : 'pending';
   return {
-    name: 'paystack',
+    name: gateway.name ?? 'paystack',
     async createIntent(intent) {
       if (gateway.configured === false) throw new ApiError(503, 'PAYMENTS_NOT_CONFIGURED', 'Payments are not configured.');
       // the shared gateway reads these fields; purpose 'safepay' travels in the metadata and is checked on verify
       const asIntent = { id: intent.id, reference: intent.reference, email: intent.email, amount_kobo: intent.amount_kobo, method: intent.method,
-        customer_id: intent.buyer_id, order_id: null, purpose: 'safepay' } as unknown as Intent;
+        customer_id: intent.buyer_id, order_id: null, purpose: 'safepay', idempotency_key: intent.reference } as unknown as Intent;
       return gateway.initialize(asIntent);
     },
     async verifyCharge(reference) {
       const t = await gateway.verify(reference);
       return { id: t.id, reference: t.reference, status: t.status, amount: t.amount, currency: t.currency, metadata: { payment_id: t.metadata.payment_id, customer_id: t.metadata.customer_id, purpose: t.metadata.purpose } };
     },
+    // sellers are paid by Paystack Transfer whichever provider took the payment
     async release(input, key) {
       if (!transfers.configured) throw new ApiError(503, 'TRANSFERS_NOT_CONFIGURED', 'Payouts are not configured.');
       // a retry after a timeout: if Paystack already has this reference, report it instead of sending again
@@ -285,15 +277,13 @@ export function createSafePayProvider(gateway: PaymentGateway, transfers: Transf
       return { provider_ref: key, status: 'pending' };
     },
     async refund(input, key) {
-      const existing = z.array(refundRow).safeParse(await call(`/refund?transaction=${encodeURIComponent(input.payment_provider_id)}`));
-      const earlier = existing.success ? existing.data.find((r) => r.amount === input.amount_kobo && r.status !== 'failed') : undefined;
-      if (earlier) return { provider_ref: earlier.id, status: refundStatus(earlier.status) };
-      const made = refundRow.parse(await call('/refund', { transaction: input.payment_provider_id, amount: input.amount_kobo, merchant_note: `Vendo Pay ${input.deal_ref} (${key})` }));
-      return { provider_ref: made.id, status: refundStatus(made.status) };
+      if (!gateway.refund) throw new ApiError(503, 'REFUNDS_NOT_CONFIGURED', 'Refunds are not configured.');
+      return gateway.refund({ payment_provider_id: input.payment_provider_id, amount_kobo: input.amount_kobo, note: `Vendo Pay ${input.deal_ref}` }, key);
     },
     async fetchStatus(kind, providerRef) {
       if (kind === 'release') return transferStatus((await transfers.verify(providerRef)).status);
-      return refundStatus(refundRow.parse(await call(`/refund/${encodeURIComponent(providerRef)}`)).status);
+      if (!gateway.refundStatus) throw new ApiError(503, 'REFUNDS_NOT_CONFIGURED', 'Refunds are not configured.');
+      return gateway.refundStatus(providerRef);
     },
   };
 }

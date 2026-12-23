@@ -1,3 +1,5 @@
+import { verifyWhopSignature } from '../../integrations/whop.js';
+import type { WhopStore } from '../../integrations/whop-store.js';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
@@ -23,7 +25,7 @@ export function registerPaymentRoutes(app:FastifyInstance,auth:AuthGateway,profi
   api.post('/v1/payments/:reference/verify', {config:{rateLimit:{max:20,timeWindow:'1 minute'}},schema:{...secured,params:reference,response:{200:paymentSchema,...errorResponses}}},async(request)=>service.verify(request.params.reference,(await identity(request)).id));
   api.get('/v1/wallet', {schema:{...secured,response:{200:walletSchema,...errorResponses}}},async(request)=>repository.wallet((await identity(request)).id));
   api.get('/v1/wallet/transactions', {schema:{...secured,querystring:z.strictObject({limit:z.coerce.number().int().min(1).max(100).default(50),offset:z.coerce.number().int().min(0).max(10000).default(0)}),response:{200:z.object({items:z.array(ledgerSchema),limit:z.number(),offset:z.number()}),...errorResponses}}},async(request)=>({items:await repository.history((await identity(request)).id,request.query.limit,request.query.offset),...request.query}));
-  api.post('/v1/admin/refunds/:id/reconcile', {schema:{...secured,params:z.object({id:z.uuid()}),body:z.strictObject({provider_refund_id:z.string().regex(/^[0-9]{1,20}$/)}),response:{200:z.object({status:z.enum(['pending','processed'])}),...errorResponses}}},async(request)=>{const user=await authenticate(request,auth);if((await profiles.get(user)).role!=='admin')throw new ApiError(403,'ADMIN_REQUIRED','Administrator access is required.');return service.reconcileRefund(user.id,request.params.id,request.body.provider_refund_id);});
+  api.post('/v1/admin/refunds/:id/reconcile', {schema:{...secured,params:z.object({id:z.uuid()}),body:z.strictObject({provider_refund_id:z.string().regex(/^(?:[0-9]{1,20}|rf_[A-Za-z0-9]{1,64})$/)}),response:{200:z.object({status:z.enum(['pending','processed'])}),...errorResponses}}},async(request)=>{const user=await authenticate(request,auth);if((await profiles.get(user)).role!=='admin')throw new ApiError(403,'ADMIN_REQUIRED','Administrator access is required.');return service.reconcileRefund(user.id,request.params.id,request.body.provider_refund_id);});
   // The order ID itself is the debit's idempotency reference.
   api.post('/v1/orders/:id/pay/wallet', {config:{rateLimit:{max:20,timeWindow:'1 minute'}},schema:{...secured,params:z.object({id:z.uuid()}),response:{200:anyOrderSchema,...errorResponses}}},async(request)=>repository.checkout((await identity(request)).id,request.params.id));
 }
@@ -54,3 +56,32 @@ export async function registerPaystackHook(app:FastifyInstance,secret:string|und
     });
   });
 }
+
+/** Signed Whop webhook: notes which Whop payment belongs to which reference, then queues the same provider check as Paystack's hook. */
+export async function registerWhopHook(app:FastifyInstance,secret:string|undefined,store:WhopStore|undefined,repository:PaymentRepository,safepay?:SafePayRepository) {
+  await app.register(async(scope)=>{
+    scope.removeContentTypeParser('application/json');
+    scope.addContentTypeParser('application/json',{parseAs:'buffer',bodyLimit:256*1024},(_request,body,done)=>done(null,body));
+    scope.post('/v1/hooks/whop',{bodyLimit:256*1024,config:{rateLimit:{max:300,timeWindow:'1 minute'}},schema:{tags:['Payment hooks'],summary:'Signed Whop webhook; saves payment events for durable verification.'}},async(request)=>{
+      if(!secret||!store)throw new ApiError(503,'PAYMENTS_NOT_CONFIGURED','Payments are not configured.');
+      const raw=request.body as Buffer;
+      if(!verifyWhopSignature(secret,request.headers,raw))throw new ApiError(401,'INVALID_HOOK_SIGNATURE','Invalid hook signature.');
+      let body:unknown;try{body=JSON.parse(raw.toString('utf8')) as unknown;}catch{throw new ApiError(400,'INVALID_HOOK_PAYLOAD','Invalid payment hook payload.');}
+      const parsed=z.object({type:z.string(),data:z.unknown()}).safeParse(body);
+      if(!parsed.success)throw new ApiError(400,'INVALID_HOOK_PAYLOAD','Invalid payment hook payload.');
+      if(parsed.data.type.startsWith('payment.')){
+        const payment=z.object({id:z.string().regex(/^pay_[A-Za-z0-9]{1,64}$/),metadata:z.object({reference:z.string().max(100)}).passthrough().nullable().optional()}).safeParse(parsed.data.data);
+        const reference=payment.success?payment.data.metadata?.reference:undefined;
+        // payments not started by Vendo (no reference of ours) are acknowledged and ignored
+        if(payment.success&&reference&&await store.hint(reference,payment.data.id,parsed.data.type==='payment.succeeded')){
+          const digest=createHash('sha256').update(raw).digest('hex');
+          if(reference.startsWith('VD-SP-')){if(safepay)await safepay.enqueueWebhook(digest,parsed.data.type,reference);}
+          else await repository.enqueue(digest,parsed.data.type,reference);
+        }
+      }
+      // No card, bank or customer details are stored or logged.
+      return {received:true};
+    });
+  });
+}
+
