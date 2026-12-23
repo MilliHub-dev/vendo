@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "npx serve out",
+    "dev": "node initiate && next dev",
+    "build": "node initiate && next build",
+    "start": "node initiate && npx serve out",
     "illustrations": "python3 scripts/illustrations.py",
     "typecheck": "tsc --noEmit"
   },
