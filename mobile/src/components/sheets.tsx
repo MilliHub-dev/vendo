@@ -123,14 +123,6 @@ function PaymentSheetOpen({ value, totalKobo, onClose, onChange }: PaymentSheetP
         />
       }>
       <View accessibilityRole="radiogroup" style={{ gap: spacing.sm }}>
-        <OptionRow title="Vendo Wallet" subtitle={`Balance ${formatNaira(balance)}${short ? ' — not enough for this order' : ''}`} selected={choice === 'wallet'} onPress={() => setChoice('wallet')} left={icon(Wallet)} />
-        <OptionRow
-          title="Pay online"
-          subtitle="Card, bank transfer or OPay on Whop’s secure checkout"
-          selected={choice === 'card' || (choice === 'transfer' && !bank.data)}
-          onPress={() => setChoice('card')}
-          left={icon(CreditCard)}
-        />
         {bank.data ? (
           <OptionRow
             title="Bank transfer to Vendo"
@@ -140,6 +132,14 @@ function PaymentSheetOpen({ value, totalKobo, onClose, onChange }: PaymentSheetP
             left={icon(Building2)}
           />
         ) : null}
+        <OptionRow title="Vendo Wallet" subtitle={`Balance ${formatNaira(balance)}${short ? ' — not enough for this order' : ''}`} selected={choice === 'wallet'} onPress={() => setChoice('wallet')} left={icon(Wallet)} />
+        <OptionRow
+          title="Pay online"
+          subtitle="Card, bank transfer or OPay on Whop’s secure checkout"
+          selected={choice === 'card' || (choice === 'transfer' && !bank.data)}
+          onPress={() => setChoice('card')}
+          left={icon(CreditCard)}
+        />
       </View>
       {short && choice === 'wallet' ? (
         <Button

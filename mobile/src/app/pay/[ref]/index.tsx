@@ -373,26 +373,26 @@ export default function DealScreen() {
         title={`Pay ${formatNaira(totals.buyerPays)}`}
         footer={
           <View style={{ gap: spacing.sm }}>
-            <Button
-              title="Continue to payment"
-              loading={pay.isPending}
-              onPress={() => pay.mutate({ ref: deal.ref, channel }, { onSuccess: () => setPaying(false) })}
-            />
             {bank.data ? (
               <Button
-                title="Pay by bank transfer instead"
-                variant="secondary"
+                title="Pay by bank transfer"
                 onPress={() => {
                   setPaying(false);
                   router.push({ pathname: '/bank-transfer', params: { dealRef: deal.ref } });
                 }}
               />
             ) : null}
+            <Button
+              title={bank.data ? 'Pay online instead' : 'Continue to payment'}
+              variant={bank.data ? 'secondary' : 'primary'}
+              loading={pay.isPending}
+              onPress={() => pay.mutate({ ref: deal.ref, channel }, { onSuccess: () => setPaying(false) })}
+            />
           </View>
         }>
         <Text color="muted">The money goes into a hold, not to {other}. It’s released only after you accept the item or the {deal.inspectionHours}-hour check time ends.</Text>
-        <Text color="muted">You’ll pay by card, bank transfer or OPay on Whop’s secure checkout.</Text>
-        {bank.data ? <Text color="muted">Or send it straight to Vendo’s {bank.data.bankName} account; we confirm it once we see the money, usually within 30 minutes.</Text> : null}
+        {bank.data ? <Text color="muted">Send it straight to Vendo’s {bank.data.bankName} account; we confirm it once we see the money, usually within 30 minutes.</Text> : null}
+        <Text color="muted">{bank.data ? 'Or pay' : 'You’ll pay'} by card, bank transfer or OPay on Whop’s secure checkout.</Text>
         <Text variant="small" color="subtle">
           Your deal only moves on when Vendo confirms the money arrived, not from a screenshot or receipt.
         </Text>

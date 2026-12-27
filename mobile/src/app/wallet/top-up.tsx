@@ -17,7 +17,8 @@ export default function TopUpScreen() {
   const topUp = useTopUp();
   const [amount, setAmount] = useState('');
   const bank = useBankAccount();
-  const [how, setHow] = useState<'online' | 'transfer'>('online');
+  const [how, setHow] = useState<'online' | 'transfer'>('transfer');
+  // bank transfer comes first and is chosen unless it's switched off
   const byTransfer = how === 'transfer' && Boolean(bank.data);
   // Whop's checkout offers card, transfer and OPay itself
   const channel: TopUpChannel = 'card';
@@ -59,8 +60,8 @@ export default function TopUpScreen() {
           value={how}
           onChange={setHow}
           options={[
-            { value: 'online', label: 'Pay online' },
             { value: 'transfer', label: 'Bank transfer' },
+            { value: 'online', label: 'Pay online' },
           ]}
         />
       ) : null}
