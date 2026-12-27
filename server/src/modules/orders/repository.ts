@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { transferHoldSql } from '../bank-transfers/repository.js';
 import type { z } from 'zod';
 import { ApiError } from '../../lib/errors.js';
 import { cityOpen } from '../food/pricing.js';
@@ -161,7 +162,7 @@ export class PostgresOrderRepository implements OrderRepository {
   async processDue(limit: number) {
     return this.transaction(async (client) => {
       const { rows } = await client.query<Row>(`SELECT o.* FROM public.orders o JOIN vendo_internal.city_order_policies p ON p.city_id=(o.quote->>'city_id')::uuid
-        WHERE (o.status='pending_payment' AND o.created_at+make_interval(mins=>p.unpaid_timeout_minutes)<=now()) OR
+        WHERE (o.status='pending_payment' AND o.created_at+make_interval(mins=>p.unpaid_timeout_minutes)<=now() AND NOT ${transferHoldSql('o.id')}) OR
           (o.status='awaiting_vendor' AND o.payment_status='paid' AND o.status_updated_at+make_interval(mins=>p.vendor_timeout_minutes)<=now()) OR
           (o.status='scheduled' AND o.payment_status='paid' AND o.processing_due_at<=now())
         ORDER BY o.created_at,o.id LIMIT $1 FOR UPDATE OF o SKIP LOCKED`,[limit]);

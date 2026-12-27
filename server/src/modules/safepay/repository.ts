@@ -381,7 +381,9 @@ export class PostgresSafePayRepository implements SafePayRepository {
         similar_to: e.similar_id ? { evidence_id: e.similar_id, deal_ref: e.similar_ref, kind: e.similar_kind, distance: e.similar_distance } : null }));
     const dispute = (await this.pool.query('SELECT reason,details,status,decision,rationale,decided_by,decided_at,opened_at FROM vendo_internal.safepay_disputes WHERE deal_id=$1', [row.id])).rows[0] ?? null;
     return { ...deal, buyer_id: row.buyer_id, seller_id: row.seller_id, pickup_city_id: row.pickup_city_id, buyer: await person(row.buyer_id), seller: await person(row.seller_id),
-      hold_reason: row.hold_reason, shipment_code: row.shipment_code, photos, dispute_detail: dispute, instructions, ledger };
+      hold_reason: row.hold_reason, shipment_code: row.shipment_code, photos, dispute_detail: dispute, instructions, ledger,
+      // paid by bank transfer to Vendo's account: a refund is sent back by hand, then recorded
+      paid_by_bank_transfer: Boolean((await this.pool.query("SELECT 1 FROM vendo_internal.safepay_payments WHERE deal_id=$1 AND status='succeeded' AND provider_id LIKE 'manual:%'", [row.id])).rows[0]) };
   }
 
   async regenerateInvite(userId: string, ref: string, invite: { codeHash: string; expiresAt: Date }) {
@@ -527,6 +529,7 @@ export class PostgresSafePayRepository implements SafePayRepository {
     const { rows } = await this.pool.query<{ reference: string }>(`WITH due AS (
         SELECT p.id FROM vendo_internal.safepay_payments p
         WHERE (p.status IN ('initializing','pending') OR (p.status='failed' AND p.created_at>now()-interval '1 day'))
+          AND NOT (p.access_code IS NULL AND EXISTS (SELECT 1 FROM vendo_internal.bank_transfers b WHERE b.reference=p.reference))
           AND (p.last_checked_at IS NULL OR p.last_checked_at<now()-interval '1 minute'
             OR EXISTS (SELECT 1 FROM vendo_internal.safepay_webhooks w WHERE w.reference=p.reference AND w.processed_at IS NULL))
         ORDER BY p.last_checked_at NULLS FIRST, p.created_at LIMIT $1 FOR UPDATE SKIP LOCKED)
@@ -950,7 +953,8 @@ export class PostgresSafePayRepository implements SafePayRepository {
       await this.move(client, row, 'release_pending', system, 'inspection_window_ended'); autoReleased++;
     });
     const abandoned = (await this.pool.query<{ ref: string }>(`SELECT d.ref FROM vendo_internal.safepay_deals d WHERE d.status='payment_processing'
-      AND NOT EXISTS (SELECT 1 FROM vendo_internal.safepay_payments p WHERE p.deal_id=d.id AND (p.status IN ('succeeded','review') OR (p.status IN ('initializing','pending') AND p.created_at>$1::timestamptz-make_interval(mins=>$3))))
+      AND NOT EXISTS (SELECT 1 FROM vendo_internal.safepay_payments p WHERE p.deal_id=d.id AND (p.status IN ('succeeded','review') OR (p.status IN ('initializing','pending') AND p.created_at>$1::timestamptz-make_interval(mins=>$3))
+        OR EXISTS (SELECT 1 FROM vendo_internal.bank_transfers b WHERE b.reference=p.reference AND b.status IN ('awaiting','confirming') AND b.sent_at>$1::timestamptz-interval '2 hours')))
       LIMIT $2`, [now, limit, PAYMENT_ABANDON_MINUTES])).rows;
     for (const { ref } of abandoned) await this.tx(async (client) => {
       const row = await this.lock(client, ref);
@@ -969,6 +973,8 @@ export class PostgresSafePayRepository implements SafePayRepository {
         WHERE (i.status='approved' OR (i.status IN ('sent','unknown') AND (i.sent_at IS NULL OR i.sent_at<now()-interval '1 minute')))
           -- a release waits until the seller has a payout account
           AND (i.kind='refund' OR EXISTS (SELECT 1 FROM vendo_internal.safepay_deals d JOIN vendo_internal.safepay_payout_banks b ON b.profile_id=d.seller_id WHERE d.id=i.deal_id))
+          -- a deal paid by bank transfer is refunded by hand (staff send it back and record it)
+          AND NOT (i.kind='refund' AND EXISTS (SELECT 1 FROM vendo_internal.safepay_payments p WHERE p.deal_id=i.deal_id AND p.status='succeeded' AND p.provider_id LIKE 'manual:%'))
         ORDER BY i.created_at LIMIT $1 FOR UPDATE SKIP LOCKED)
       UPDATE vendo_internal.safepay_instructions i SET attempts=i.attempts+1, sent_at=now() FROM due WHERE i.id=due.id
       RETURNING i.id, i.kind, i.amount_kobo, i.idempotency_key, i.status, i.provider_ref,

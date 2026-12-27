@@ -4,6 +4,7 @@ import { ApiError } from '../../lib/errors.js';
 import { serializeOrder } from '../orders/schema.js';
 import { transition, type TransitionRow } from '../orders/transitions.js';
 import { cityOpen } from '../food/pricing.js';
+import { transferHoldSql } from '../bank-transfers/repository.js';
 import { channels, paymentSchema, type Intent, type LedgerEntry, type PaymentRepository, type VerifiedTransaction, type PaymentMethod } from './schema.js';
 type Row = TransitionRow & {customer_id:string;payment_method:string;vendor_id:string|null;created_at:Date;processing_due_at:Date|null;quote:{total_kobo:number;city_id:string}};
 const intent = (row:Record<string,unknown>):Intent => ({...paymentSchema.parse({...row,amount_kobo:Number(row.amount_kobo),created_at:(row.created_at as Date).toISOString(),verified_at:row.verified_at?(row.verified_at as Date).toISOString():null}),customer_id:row.customer_id as string,email:row.email as string,idempotency_key:row.idempotency_key as string});
@@ -31,7 +32,7 @@ export class PostgresPaymentRepository implements PaymentRepository {
     const now=(await client.query<{now:Date}>('SELECT now() AS now')).rows[0]!.now;
     if(row.status!=='pending_payment'||row.payment_status!=='unpaid'||(row.processing_due_at && row.processing_due_at<=now))return true;
     const policy=(await client.query<{unpaid_timeout_minutes:number}>('SELECT unpaid_timeout_minutes FROM vendo_internal.city_order_policies WHERE city_id=$1 FOR SHARE',[row.quote.city_id])).rows[0];
-    if(policy && row.created_at.getTime()+policy.unpaid_timeout_minutes*60000<=now.getTime())return true;
+    if(policy && row.created_at.getTime()+policy.unpaid_timeout_minutes*60000<=now.getTime() && !(await client.query(`SELECT ${transferHoldSql('$1')} AS held`,[row.id])).rows[0]?.held)return true;
     const city=(await client.query<{is_active:boolean;opens_at:string|null;closes_at:string|null}>('SELECT is_active,opens_at,closes_at FROM public.cities WHERE id=$1 FOR SHARE',[row.quote.city_id])).rows[0];
     const vendor=row.type==='food'?(await client.query<{is_active:boolean;is_open:boolean}>('SELECT is_active,is_open FROM public.vendors WHERE id=$1 FOR SHARE',[row.vendor_id])).rows[0]:null;
     return !city?.is_active || (!row.scheduled_at && !cityOpen(city,now)) || (row.type==='food' && (!vendor?.is_active || (!row.scheduled_at && !vendor.is_open)));
@@ -132,6 +133,8 @@ export class PostgresPaymentRepository implements PaymentRepository {
     // starve newer payments. Independent workers may verify twice safely.
     const {rows}=await this.pool.query<{reference:string}>(`WITH due AS (
       SELECT p.id FROM vendo_internal.payment_intents p WHERE p.status<>'succeeded'
+      -- paid by bank transfer only: no checkout to ask the provider about; staff confirm those
+      AND NOT (p.access_code IS NULL AND EXISTS(SELECT 1 FROM vendo_internal.bank_transfers b WHERE b.reference=p.reference))
       AND (p.last_checked_at IS NULL OR p.last_checked_at<now()-interval '1 minute')
       ORDER BY p.last_checked_at NULLS FIRST,p.created_at LIMIT $1 FOR UPDATE SKIP LOCKED)
       UPDATE vendo_internal.payment_intents p SET last_checked_at=now() FROM due WHERE p.id=due.id RETURNING p.reference`,[limit]);

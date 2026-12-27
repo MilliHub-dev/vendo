@@ -88,6 +88,8 @@ async function getMe(): Promise<{ me: SMe; user: User }> {
 /** Pays for an order: from the wallet straight away, otherwise on the payment provider's page, then confirms with the server. */
 async function pay(orderId: string, method: SOrder['payment_method']): Promise<void> {
   if (method === 'wallet') return void (await request('POST', `/v1/orders/${orderId}/pay/wallet`));
+  // bank transfer to Vendo's account: the order waits on the transfer screen, not an online checkout
+  if (method === 'transfer') return;
   const payment = await request<SPayment>('POST', '/v1/payments/orders', { body: { order_id: orderId }, idempotent: `pay-${orderId}` });
   if (payment.status === 'succeeded') return;
   if (!payment.authorization_url) throw new ApiError('PAYMENT_UNAVAILABLE', 'We couldn’t start the payment. Try again, or pay from your wallet.');
@@ -253,9 +255,9 @@ export const httpApi: ApiClient = {
     await pay(order.id, order.payment_method).catch(() => {});
     return this.getOrder(order.id);
   },
-  async payOrder(id) {
+  async payOrder(id, online) {
     const order = await request<SOrder>('GET', `/v1/orders/${id}`);
-    if (order.payment_status !== 'paid') await pay(id, order.payment_method);
+    if (order.payment_status !== 'paid') await pay(id, online ? 'card' : order.payment_method);
     return this.getOrder(id);
   },
   async listOrders(filter) {

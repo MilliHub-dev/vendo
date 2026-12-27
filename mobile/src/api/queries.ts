@@ -81,7 +81,7 @@ export function useCreateOrder() {
 export function usePayOrder() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => api.payOrder(id),
+    mutationFn: (v: string | { id: string; online: boolean }) => (typeof v === 'string' ? api.payOrder(v) : api.payOrder(v.id, v.online)),
     onSuccess: (order) => {
       client.setQueryData(keys.order(order.id), order);
       client.invalidateQueries({ queryKey: ['orders'] });

@@ -40,7 +40,8 @@ export default function CheckoutScreen() {
         onSuccess: (order) => {
           clear();
           // not paid (payment page closed, or wallet short): go to the order, where it can be paid
-          router.replace({ pathname: order.isPaid === false ? '/order/[id]' : '/order/[id]/placed', params: { id: order.id } });
+          if (order.isPaid === false && order.paymentMethod === 'transfer') router.replace({ pathname: '/bank-transfer', params: { orderId: order.id } });
+          else router.replace({ pathname: order.isPaid === false ? '/order/[id]' : '/order/[id]/placed', params: { id: order.id } });
         },
       },
     );

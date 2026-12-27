@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Share, StyleSheet, View } from 'react-native';
 
 import { useAcceptDelivery, useCancelDeal, useConfirmReceived, useMarkSent, useDeal, useNewInvite, usePayDeal, usePayoutBank, useSellerAcknowledge, useAddPhoto, useMarkReady, usePhotoUrl, type Deal, type PayChannel } from '@/api/safepay';
+import { useBankAccount } from '@/api/bankTransfer';
 import { EvidenceRow, firstName, localPhone, Milestones, MoneyBreakdown } from '@/components/safepay';
 import { Badge, Button, Card, IconButton, Input, Row, Screen, SectionHeader, Sheet, Text, Thumb } from '@/components/ui';
 import { formatDateTime } from '@/lib/dates';
@@ -23,6 +24,7 @@ export default function DealScreen() {
   const router = useRouter();
   const { data: deal, isPending, isError } = useDeal(ref);
   const pay = usePayDeal();
+  const bank = useBankAccount();
   const ack = useSellerAcknowledge();
   const addPhoto = useAddPhoto();
   const markReady = useMarkReady();
@@ -370,16 +372,29 @@ export default function DealScreen() {
         onClose={() => setPaying(false)}
         title={`Pay ${formatNaira(totals.buyerPays)}`}
         footer={
-          <Button
-            title="Continue to payment"
-            loading={pay.isPending}
-            onPress={() => pay.mutate({ ref: deal.ref, channel }, { onSuccess: () => setPaying(false) })}
-          />
+          <View style={{ gap: spacing.sm }}>
+            <Button
+              title="Continue to payment"
+              loading={pay.isPending}
+              onPress={() => pay.mutate({ ref: deal.ref, channel }, { onSuccess: () => setPaying(false) })}
+            />
+            {bank.data ? (
+              <Button
+                title="Pay by bank transfer instead"
+                variant="secondary"
+                onPress={() => {
+                  setPaying(false);
+                  router.push({ pathname: '/bank-transfer', params: { dealRef: deal.ref } });
+                }}
+              />
+            ) : null}
+          </View>
         }>
         <Text color="muted">The money goes into a hold, not to {other}. It’s released only after you accept the item or the {deal.inspectionHours}-hour check time ends.</Text>
         <Text color="muted">You’ll pay by card, bank transfer or OPay on Whop’s secure checkout.</Text>
+        {bank.data ? <Text color="muted">Or send it straight to Vendo’s {bank.data.bankName} account; we confirm it once we see the money, usually within 30 minutes.</Text> : null}
         <Text variant="small" color="subtle">
-          Your deal only moves on when the payment provider confirms the money arrived, not from a screenshot or receipt.
+          Your deal only moves on when Vendo confirms the money arrived, not from a screenshot or receipt.
         </Text>
       </Sheet>
 

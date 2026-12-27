@@ -8,6 +8,7 @@ import type pg from 'pg';
 import { buildApp } from '../src/app.js';
 import { readEnv } from '../src/config/env.js';
 import { PostgresProfileRepository } from '../src/modules/users/repository.js';
+import { PostgresBankTransferRepository } from '../src/modules/bank-transfers/repository.js';
 import { PostgresSafePayRepository } from '../src/modules/safepay/repository.js';
 import { SafePayService, createSafePayProvider } from '../src/modules/safepay/service.js';
 import { createPaystackGateway } from '../src/integrations/paystack.js';
@@ -120,7 +121,8 @@ test('Vendo Pay API/SQL: invite, verified funding, maker-checker refunds, auto-r
   const service = new SafePayService(safepay, provider, { codeSecret }), secret = 'sk_test_example';
   const fixture = fixtures(), authenticate = fixture.dependencies.auth.authenticate;
   fixture.dependencies.auth.authenticate = async (token) => token === 'admin' ? admin : token === 'admin2' ? admin2 : token === 'rider' ? rider : authenticate(token);
-  const env = (on: boolean) => readEnv({ NODE_ENV: 'test', PAYSTACK_SECRET_KEY: secret, SAFEPAY_ENABLED: on ? 'true' : 'false', DISPATCH_DELIVERY_CODE_SECRET: codeSecret });
+  const env = (on: boolean) => readEnv({ NODE_ENV: 'test', PAYSTACK_SECRET_KEY: secret, SAFEPAY_ENABLED: on ? 'true' : 'false', DISPATCH_DELIVERY_CODE_SECRET: codeSecret,
+    BANK_TRANSFER_BANK_NAME: 'Moniepoint MFB', BANK_TRANSFER_ACCOUNT_NUMBER: '0123456789', BANK_TRANSFER_ACCOUNT_NAME: 'Vendo Ltd' });
 
   const off = await buildApp(env(false), { ...fixture.dependencies, profiles, safepay, safepayProvider: provider }); t.after(() => off.close());
   assert.equal((await off.inject({ url: '/v1/safepay/deals', headers: { authorization: 'Bearer alice' } })).json().error.code, 'SAFEPAY_NOT_AVAILABLE');
@@ -140,7 +142,7 @@ test('Vendo Pay API/SQL: invite, verified funding, maker-checker refunds, auto-r
   // Paystack bank verification double
   const transferGateway = { configured: true, async resolve(i: { account_number: string }) { return { account_number: i.account_number, account_name: 'AMINA BELLO' }; },
     async recipient() { return 'RCP_test123'; }, async submit() {}, async verify(): Promise<never> { throw new Error('unused'); } };
-  const app = await buildApp(env(true), { ...fixture.dependencies, profiles, safepay, safepayProvider: provider, safepayStorage: storage, transferGateway }); t.after(() => app.close());
+  const app = await buildApp(env(true), { ...fixture.dependencies, profiles, safepay, safepayProvider: provider, safepayStorage: storage, transferGateway, bankTransfers: new PostgresBankTransferRepository(pool) }); t.after(() => app.close());
   const h = (user: string) => ({ authorization: `Bearer ${user}` });
   const call = (user: string, method: 'GET'|'POST'|'PUT', url: string, payload?: object, extra: Record<string, string> = {}) => app.inject({ method, url, headers: { ...h(user), ...extra }, ...(payload ? { payload } : {}) });
   const newDeal = (body: Partial<Record<string, unknown>> = {}) => call('alice', 'POST', '/v1/safepay/deals', {
@@ -483,6 +485,71 @@ test('Vendo Pay API/SQL: invite, verified funding, maker-checker refunds, auto-r
   assert.equal((await call('bob', 'POST', `/v1/safepay/deals/${own.ref}/accept-delivery`)).json().status, 'release_pending');
   const ownSummary = (await call('admin', 'GET', '/v1/admin/safepay/deals?queue=all')).json().items.find((i: { ref: string }) => i.ref === own.ref);
   assert.deepEqual([ownSummary.delivery_method, ownSummary.delivery_scope], ['own', null]);
+
+  // --- paid by bank transfer to Vendo's account: staff confirm what they see in the bank app ---
+  const transferDeal = async (title: string) => {
+    // started by the buyer this time; the seller accepts
+    const made = (await app.inject({ method: 'POST', url: '/v1/safepay/deals', remoteAddress: '10.9.9.7', headers: h('bob'), payload: {
+      role: 'buyer', item: { title, description: 'Brand new, sealed in the box.', category: 'electronics' }, price_kobo: 2_000_000, fee_paid_by: 'buyer',
+      inspection_hours: 24, counterparty: { name: 'Alice', phone: '0814 446 1726' }, pickup: wuse, dropoff: maiduguri, delivery_paid_by: 'seller', delivery_method: 'own' } })).json();
+    assert.ok(made.invite, JSON.stringify(made));
+    // invite lookups are limited per address; these come from their own
+    const preview = (await app.inject({ url: `/v1/safepay/invites/${made.invite.code}`, remoteAddress: '10.9.9.6', headers: h('alice') })).json();
+    assert.ok(preview.terms, JSON.stringify(preview));
+    await call('alice', 'POST', `/v1/safepay/invites/${made.invite.code}/accept`, { terms_hash: preview.terms.hash });
+    return made.deal as { ref: string; buyer_pays_kobo: number };
+  };
+  const t1 = await transferDeal('Bluetooth speaker');
+  const checkoutsBefore = createCalls;
+  const opened = await call('bob', 'POST', `/v1/safepay/deals/${t1.ref}/bank-transfer`, undefined, { 'idempotency-key': 'bank_key_one' });
+  assert.equal(opened.statusCode, 200, opened.body);
+  const tr = opened.json();
+  assert.match(tr.code, /^VD[A-Z0-9]{6}$/); assert.equal(tr.status, 'awaiting'); assert.equal(tr.amount_kobo, t1.buyer_pays_kobo);
+  assert.deepEqual(tr.account, { bank_name: 'Moniepoint MFB', account_number: '0123456789', account_name: 'Vendo Ltd' });
+  assert.equal(createCalls, checkoutsBefore, 'no online checkout for a transfer');
+  assert.equal((await call('bob', 'POST', `/v1/safepay/deals/${t1.ref}/bank-transfer`, undefined, { 'idempotency-key': 'bank_key_two' })).json().code, tr.code, 'one open transfer per payment');
+  assert.equal((await call('alice', 'GET', `/v1/bank-transfers/${tr.id}`)).statusCode, 404, 'only the payer sees it');
+  assert.equal((await call('bob', 'POST', `/v1/bank-transfers/${tr.id}/sent`, { sender_name: 'Bob Buyer' })).json().status, 'checking');
+  await service.process(50, new Date(Date.now() + 31 * 60_000));
+  assert.equal((await deal(t1.ref)).status, 'payment_processing', 'a transfer the buyer says they sent isn’t abandoned while staff check');
+  const transferQueue = (await call('admin', 'GET', '/v1/admin/bank-transfers')).json().items as { id: string; code: string; item: string; deal_ref: string; sender_name: string }[];
+  assert.deepEqual(transferQueue.map((q) => [q.code, q.item, q.deal_ref, q.sender_name]), [[tr.code, 'Bluetooth speaker', t1.ref, 'Bob Buyer']]);
+  assert.equal((await call('bob', 'GET', '/v1/admin/bank-transfers')).json().error.code, 'ADMIN_REQUIRED');
+  assert.equal((await call('admin', 'POST', `/v1/admin/bank-transfers/${tr.id}/confirm`, { amount_kobo: tr.amount_kobo - 100, bank_reference: 'MNP-000111' })).json().error.code, 'AMOUNT_MISMATCH');
+  assert.equal((await deal(t1.ref)).status, 'payment_processing', 'nothing changes on a wrong amount');
+  const ok = await call('admin', 'POST', `/v1/admin/bank-transfers/${tr.id}/confirm`, { amount_kobo: tr.amount_kobo, bank_reference: 'MNP-000111' });
+  assert.equal(ok.statusCode, 200, ok.body); assert.match(ok.json().outcome, /deal is paid/);
+  assert.equal((await deal(t1.ref)).status, 'funded');
+  assert.equal((await call('bob', 'GET', `/v1/bank-transfers/${tr.id}`)).json().status, 'confirmed');
+  assert.equal((await call('admin', 'POST', `/v1/admin/bank-transfers/${tr.id}/confirm`, { amount_kobo: tr.amount_kobo, bank_reference: 'MNP-000111' })).json().error.code, 'ALREADY_CONFIRMED');
+
+  // the same bank transfer can't pay twice; money that arrives after a cancel is sent back by hand
+  const t2 = await transferDeal('Phone case');
+  const tr2 = (await call('bob', 'POST', `/v1/safepay/deals/${t2.ref}/bank-transfer`, undefined, { 'idempotency-key': 'bank_key_three' })).json();
+  assert.equal((await service.process(50, new Date(Date.now() + 31 * 60_000))).payments_reverted, 1, 'not sent in time: back to waiting for payment');
+  assert.equal((await call('bob', 'POST', `/v1/safepay/deals/${t2.ref}/cancel`)).json().status, 'cancelled');
+  assert.equal((await call('admin', 'POST', `/v1/admin/bank-transfers/${tr2.id}/confirm`, { amount_kobo: tr2.amount_kobo, bank_reference: 'MNP-000111' })).json().error.code, 'BANK_REFERENCE_USED');
+  const late2 = (await call('admin', 'POST', `/v1/admin/bank-transfers/${tr2.id}/confirm`, { amount_kobo: tr2.amount_kobo, bank_reference: 'MNP-000222' })).json();
+  assert.match(late2.outcome, /refund was set up/);
+  assert.equal((await deal(t2.ref)).status, 'refund_pending');
+  const ins2 = (await db.query<{ id: string }>("SELECT i.id FROM vendo_internal.safepay_instructions i JOIN vendo_internal.safepay_deals d ON d.id=i.deal_id WHERE d.ref=$1", [t2.ref])).rows[0]!;
+  assert.equal((await call('admin', 'POST', `/v1/admin/safepay/instructions/${ins2.id}/bank-transfer`, { bank_reference: 'MNP-R-1' })).json().error.code, 'INSTRUCTION_NOT_APPROVED');
+  assert.equal((await call('admin', 'POST', `/v1/admin/safepay/instructions/${ins2.id}/approve`)).statusCode, 200);
+  const refundsBefore = refunded.length; await service.process();
+  assert.equal(refunded.length, refundsBefore, 'a transfer payment isn’t refunded through the card provider');
+  assert.equal((await call('admin', 'POST', `/v1/admin/safepay/instructions/${ins2.id}/bank-transfer`, { bank_reference: 'MNP-R-1' })).json().status, 'confirmed');
+  assert.equal((await deal(t2.ref)).status, 'refunded');
+
+  // a transfer that never arrived: rejected, and the buyer is told
+  const t3 = await transferDeal('Desk lamp');
+  const tr3 = (await call('bob', 'POST', `/v1/safepay/deals/${t3.ref}/bank-transfer`, undefined, { 'idempotency-key': 'bank_key_four' })).json();
+  await call('bob', 'POST', `/v1/bank-transfers/${tr3.id}/sent`, {});
+  assert.equal((await call('admin', 'POST', `/v1/admin/bank-transfers/${tr3.id}/reject`, { reason: 'No transfer with this code reached the account.' })).json().status, 'rejected');
+  assert.equal((await call('bob', 'GET', `/v1/bank-transfers/${tr3.id}`)).json().status, 'rejected');
+  assert.equal((await db.query("SELECT 1 FROM public.notifications WHERE profile_id=$1 AND dedupe_key=$2", [bob.id, `bank-transfer-rejected:${tr3.id}`])).rows.length, 1);
+  // and the buyer can still pay online for the same payment
+  const online = (await call('bob', 'POST', `/v1/safepay/deals/${t3.ref}/pay`, { method: 'card' }, { 'idempotency-key': 'pay_key_after_transfer' })).json();
+  assert.ok(online.authorization_url, 'switching to online payment gets a checkout');
 
   // --- every admin action shows in the audit log ---
   const audited = new Set((await db.query<{ action: string }>("SELECT action FROM vendo_internal.admin_actions WHERE action LIKE 'safepay_%'")).rows.map((a) => a.action));

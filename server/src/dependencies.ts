@@ -45,6 +45,7 @@ import {createObjectStorage,unavailableStorage} from './integrations/storage.js'
 import {PostgresMediaRepository} from './modules/media/repository.js';
 import {PostgresVendorRepository} from './modules/vendors/repository.js';
 import {PostgresSafePayRepository} from './modules/safepay/repository.js';
+import {PostgresBankTransferRepository} from './modules/bank-transfers/repository.js';
 import {createSafePayProvider} from './modules/safepay/service.js';
 const unavailable = async (): Promise<never> => {
   throw new ApiError(503, 'PROVIDER_NOT_CONFIGURED', 'This service is not configured yet.');
@@ -89,7 +90,7 @@ export async function createDependencies(env: Env): Promise<Dependencies> {
     },
     matching: pool ? new PostgresMatchingRepository(pool) : { register: unavailable, rider: unavailable, review: unavailable, presence: unavailable, locate: unavailable, currentOffer: unavailable, respond: unavailable, job: unavailable, savePolicy: unavailable, tracking: unavailable, retry: unavailable, cancelSearch: unavailable, queue: unavailable, process: unavailable },
     // fee, limits and interstate prices can be set up before Vendo Pay is switched on
-    ...(pool ? { safepaySetup: new PostgresSafePayRepository(pool) } : {}),
+    ...(pool ? { safepaySetup: new PostgresSafePayRepository(pool), bankTransfers: new PostgresBankTransferRepository(pool) } : {}),
     ...(pool && env.SAFEPAY_ENABLED === 'true' && env.PAYSTACK_SECRET_KEY ? { safepay: new PostgresSafePayRepository(pool), safepayProvider: createSafePayProvider(gateway ?? { configured: false, initialize: unavailable, verify: unavailable, verifyRefund: unavailable }, createTransferGateway(env.PAYSTACK_SECRET_KEY)), safepayStorage: storage } : {}),
     payments: pool ? new PostgresPaymentRepository(pool) : { prepare: unavailable, initialized: unavailable, review: unavailable, find: unavailable, apply: unavailable, wallet: unavailable, history: unavailable, checkout: unavailable, enqueue: unavailable, pending: unavailable, finishEvents: unavailable, refundWallets: unavailable, reconcileRefund: unavailable },
     paymentGateway: gateway ?? { configured: false, initialize: unavailable, verify: unavailable, verifyRefund: unavailable },

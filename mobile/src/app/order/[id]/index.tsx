@@ -124,7 +124,14 @@ export default function OrderDetailScreen() {
       {unpaid ? (
         <>
           <Text color="muted">This order hasn’t been paid for yet, so it hasn’t been sent to {order.type === 'food' ? 'the vendor' : 'a rider'}.</Text>
-          <Button title={`Pay ${formatNaira(order.totalKobo)}`} loading={pay.isPending} onPress={() => pay.mutate(id)} />
+          {order.paymentMethod === 'transfer' ? (
+            <>
+              <Button title={`Pay ${formatNaira(order.totalKobo)} by bank transfer`} onPress={() => router.push({ pathname: '/bank-transfer', params: { orderId: id } })} />
+              <Button title="Pay online instead" variant="ghost" loading={pay.isPending} onPress={() => pay.mutate({ id, online: true })} />
+            </>
+          ) : (
+            <Button title={`Pay ${formatNaira(order.totalKobo)}`} loading={pay.isPending} onPress={() => pay.mutate(id)} />
+          )}
           {pay.isError ? <Text color="danger">{pay.error.message}</Text> : null}
         </>
       ) : null}

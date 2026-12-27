@@ -28,7 +28,7 @@ export class PostgresAdminPortalRepository implements AdminPortalRepository {
           FROM public.vendors v WHERE v.deleted_at IS NULL ORDER BY v.name,v.id`,
         payments: `SELECT id,customer_id,order_id,purpose,reference,method,amount_kobo,currency,status,created_at,verified_at FROM vendo_internal.payment_intents ORDER BY created_at DESC,id`,
         'wallet-transactions': `SELECT * FROM public.wallet_transactions ORDER BY created_at DESC,id`,
-        refunds: `SELECT r.*,o.code,o.payment_method FROM vendo_internal.order_refunds r JOIN public.orders o ON o.id=r.order_id ORDER BY r.created_at DESC,r.id`,
+        refunds: `SELECT r.*,o.code,o.payment_method,EXISTS(SELECT 1 FROM vendo_internal.payment_intents p WHERE p.order_id=r.order_id AND p.status='succeeded' AND p.provider_id LIKE 'manual:%') AS paid_by_bank_transfer FROM vendo_internal.order_refunds r JOIN public.orders o ON o.id=r.order_id ORDER BY r.created_at DESC,r.id`,
         banners: `SELECT * FROM public.promo_banners ORDER BY starts_at DESC,id`,
         'referral-policies': `SELECT id,enabled,config,created_at FROM vendo_internal.referral_policies ORDER BY created_at DESC,id`,
         'finance-policies': `SELECT * FROM vendo_internal.finance_policies ORDER BY created_at DESC,id`,
@@ -67,6 +67,7 @@ export class PostgresAdminPortalRepository implements AdminPortalRepository {
         (SELECT count(*)::int FROM vendo_internal.vendor_applications WHERE status='pending') AS vendor_applications,
         (SELECT count(*)::int FROM vendo_internal.withdrawals WHERE status='requested') AS withdrawals,
         (SELECT count(*)::int FROM public.orders WHERE status='disputed') AS disputes,
+        (SELECT count(*)::int FROM vendo_internal.bank_transfers WHERE status IN ('awaiting','confirming') AND sent_at IS NOT NULL) AS bank_transfers,
         (SELECT count(*)::int FROM vendo_internal.riders WHERE online AND approval='approved') AS online_riders`)).rows[0];
       const days=(await c.query(`SELECT (created_at AT TIME ZONE 'Africa/Lagos')::date::text AS day,count(*)::int AS orders,
         count(*) FILTER(WHERE status='delivered')::int AS delivered,

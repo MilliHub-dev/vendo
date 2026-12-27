@@ -34,6 +34,8 @@ type Detail = {
   pickup_city_id: string | null;
   buyer: Person; seller: Person; hold_reason: string | null; shipment_code: string | null; photos: Photo[];
   dispute_detail: { reason: string; details: string; status: string; decision: string | null; rationale: string | null; decided_at: string | null; opened_at: string } | null;
+  /** paid by bank transfer to Vendo's account: refunds are sent back by hand, then recorded here */
+  paid_by_bank_transfer?: boolean;
   instructions: Instruction[]; ledger: { journal_id: string; account: string; direction: "debit" | "credit"; amount_kobo: number; source: string; posted_at: string }[];
   events: { at: string; from: string | null; to: string; source: string; reason: string }[];
 };
@@ -181,6 +183,7 @@ function DealPanel({ ref_, onClose }: { ref_: string; onClose: () => void }) {
     void client.invalidateQueries({ queryKey: ["safepay-deal", ref_] });
     void client.invalidateQueries({ queryKey: ["safepay-deals"] });
   };
+  const [refundRef, setRefundRef] = useState("");
   const act = useMutation({
     mutationFn: (v: { path: string; body?: unknown }) => request(`/v1/admin/safepay/${v.path}`, "POST", v.body ?? {}),
     onSuccess: () => {
@@ -189,6 +192,7 @@ function DealPanel({ ref_, onClose }: { ref_: string; onClose: () => void }) {
       setRationale("");
       setHoldText("");
       setConfirmStep(null);
+      setRefundRef("");
     },
   });
 
@@ -273,6 +277,14 @@ function DealPanel({ ref_, onClose }: { ref_: string; onClose: () => void }) {
                     <Button size="sm" loading={act.isPending} onClick={() => act.mutate({ path: `instructions/${i.id}/approve` })}>
                       Approve
                     </Button>
+                  ) : i.kind === "refund" && i.status === "approved" && d.paid_by_bank_transfer ? (
+                    <span className="row" style={{ alignItems: "flex-end" }}>
+                      <Input label="Bank reference of the refund" value={refundRef} onChange={(e) => setRefundRef(e.target.value)} />
+                      <Button size="sm" disabled={refundRef.trim().length < 4} loading={act.isPending}
+                        onClick={() => act.mutate({ path: `instructions/${i.id}/bank-transfer`, body: { bank_reference: refundRef.trim() } })}>
+                        Mark sent
+                      </Button>
+                    </span>
                   ) : i.status === "failed" && !d.instructions.some((o) => o.kind === i.kind && o.created_at > i.created_at) ? (
                     <span className="row">
                       <Badge tone="danger">failed</Badge>
@@ -286,6 +298,11 @@ function DealPanel({ ref_, onClose }: { ref_: string; onClose: () => void }) {
                 </div>
               ))}
               <p className="muted">You can’t approve a release or refund you asked for yourself. A failed one can be retried; a different admin then approves it again.</p>
+              {d.paid_by_bank_transfer ? (
+                <p className="muted">
+                  The buyer paid by bank transfer to Vendo’s account, so an approved refund isn’t sent automatically: send it back from that account, then enter the transfer’s reference and mark it sent.
+                </p>
+              ) : null}
             </section>
           ) : null}
 

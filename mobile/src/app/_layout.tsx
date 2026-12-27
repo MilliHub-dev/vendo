@@ -85,6 +85,7 @@ function RootStack() {
           <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
           <Stack.Screen name="wallet/index" options={{ title: 'Wallet' }} />
           <Stack.Screen name="wallet/top-up" options={{ title: 'Top up wallet', presentation: 'modal' }} />
+          <Stack.Screen name="bank-transfer" options={{ title: 'Pay by bank transfer' }} />
           <Stack.Screen name="addresses/index" options={{ title: 'Saved addresses' }} />
           <Stack.Screen name="addresses/pick" options={{ title: 'Add address' }} />
           <Stack.Screen name="referrals" options={{ title: 'Refer a friend' }} />

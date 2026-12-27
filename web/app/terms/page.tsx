@@ -78,7 +78,7 @@ const sections: LegalSection[] = [
     body: (
       <>
         <p>
-          Payments are processed by our payment partner, Whop. You can pay by card, bank transfer, OPay or your Vendo Wallet balance. Payouts to riders, vendors and Vendo Pay sellers are sent through Paystack. We do
+          Payments are processed by our payment partner, Whop. You can pay by card, bank transfer, OPay or your Vendo Wallet balance. You can also pay by bank transfer straight to Vendo’s own account, using the code shown in the app; that payment counts only once Vendo confirms the money has arrived in its account, and a refund of it is sent back by bank transfer. Payouts to riders, vendors and Vendo Pay sellers are sent through Paystack. We do
           not store your full card details.
         </p>
         <ul>

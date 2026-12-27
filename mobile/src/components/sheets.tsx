@@ -1,13 +1,14 @@
 import { ApiError } from '@/api/http/request';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { CalendarClock, CreditCard, LocateFixed, MapPin, Minus, Plus, Search, Star, Wallet, Zap } from 'lucide-react-native';
+import { Building2, CalendarClock, CreditCard, LocateFixed, MapPin, Minus, Plus, Search, Star, Wallet, Zap } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 // Sheets with their own form state render an inner component only while open, so the
 // state starts fresh each time without resetting it in an effect.
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { api } from '@/api/client';
+import { useBankAccount } from '@/api/bankTransfer';
 import { useWallet } from '@/api/queries';
 import type { MenuItem, PaymentMethod, Place, PlaceSuggestion } from '@/api/types';
 import { dayLabel, earliestSchedule, formatDateTime, formatTime, scheduleSlots } from '@/lib/dates';
@@ -97,6 +98,7 @@ function PaymentSheetOpen({ value, totalKobo, onClose, onChange }: PaymentSheetP
   const { colors } = useTheme();
   const router = useRouter();
   const wallet = useWallet();
+  const bank = useBankAccount();
   const [choice, setChoice] = useState(value);
   const balance = wallet.data?.balanceKobo ?? 0;
   const short = totalKobo !== undefined && balance < totalKobo;
@@ -125,10 +127,19 @@ function PaymentSheetOpen({ value, totalKobo, onClose, onChange }: PaymentSheetP
         <OptionRow
           title="Pay online"
           subtitle="Card, bank transfer or OPay on Whop’s secure checkout"
-          selected={choice === 'card' || choice === 'transfer'}
+          selected={choice === 'card' || (choice === 'transfer' && !bank.data)}
           onPress={() => setChoice('card')}
           left={icon(CreditCard)}
         />
+        {bank.data ? (
+          <OptionRow
+            title="Bank transfer to Vendo"
+            subtitle={`Send it to Vendo’s ${bank.data.bankName} account; we confirm it, usually within 30 minutes`}
+            selected={choice === 'transfer'}
+            onPress={() => setChoice('transfer')}
+            left={icon(Building2)}
+          />
+        ) : null}
       </View>
       {short && choice === 'wallet' ? (
         <Button

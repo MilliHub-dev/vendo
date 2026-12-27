@@ -37,7 +37,7 @@ export const homeFaqs: Faq[] = [
   },
   {
     q: "How do I pay?",
-    a: "Payments are processed securely by Whop: card, bank transfer or OPay, plus a Vendo Wallet you can top up in the app. For WhatsApp bookings our team confirms the payment options with you.",
+    a: "Payments are processed securely by Whop: card, bank transfer or OPay, plus a Vendo Wallet you can top up in the app. You can also transfer straight to Vendo's account with the code the app shows; we confirm it once the money arrives. For WhatsApp bookings our team confirms the payment options with you.",
   },
   {
     q: "Can Vendo deliver something I bought from someone online?",
@@ -96,6 +96,6 @@ export const payFaqs: Faq[] = [
   },
   {
     q: "How do I pay?",
-    a: "By card, bank transfer or OPay through Whop, Vendo's payment provider.",
+    a: "By card, bank transfer or OPay through Whop, Vendo's payment provider, or by bank transfer straight to Vendo's account. With a direct transfer, Vendo confirms the money has arrived (usually within 30 minutes) before the deal moves on.",
   },
 ];

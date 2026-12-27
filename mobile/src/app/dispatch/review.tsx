@@ -34,7 +34,8 @@ export default function DispatchReviewScreen() {
         onSuccess: (order) => {
           router.dismissTo('/');
           // not paid (payment page closed, or wallet short): open the order, where it can be paid
-          router.push({ pathname: order.isPaid === false ? '/order/[id]' : '/order/[id]/track', params: { id: order.id } });
+          if (order.isPaid === false && order.paymentMethod === 'transfer') router.push({ pathname: '/bank-transfer', params: { orderId: order.id } });
+          else router.push({ pathname: order.isPaid === false ? '/order/[id]' : '/order/[id]/track', params: { id: order.id } });
           setDraft(null);
           resetForm();
         },

@@ -196,9 +196,11 @@ export class SafePayService {
   async pay(userId: string, ref: string, key: string, method: PaymentMethod) {
     const prepared = await this.repository.preparePayment(userId, ref, key, method);
     let intent = prepared.intent;
-    if (prepared.fresh) {
+    // fresh, or started as a bank transfer and now paying online: give it a checkout
+    if (prepared.fresh || (intent.status === 'pending' && !intent.authorization_url)) {
       try { intent = await this.repository.paymentStarted(intent.id, await this.provider.createIntent(intent)); }
-      catch (error) { await this.repository.paymentReview(intent.id, 'initialization_unknown'); throw error; }
+      // a transfer-only payment stays open for staff to confirm if the checkout can't start
+      catch (error) { if (prepared.fresh) await this.repository.paymentReview(intent.id, 'initialization_unknown'); throw error; }
     }
     return paymentStartSchema.parse({ reference: intent.reference, status: intent.status, authorization_url: intent.authorization_url, access_code: intent.access_code, amount_kobo: intent.amount_kobo });
   }

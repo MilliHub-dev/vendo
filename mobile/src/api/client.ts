@@ -80,7 +80,8 @@ export interface ApiClient {
   /** Places the order and takes payment. If payment isn't completed the order comes back unpaid (`isPaid: false`). */
   createOrder(body: CreateOrderRequest): Promise<Order>;
   /** Pays for an order that was placed but not paid for. */
-  payOrder(id: string): Promise<Order>;
+  /** `online`: use the online checkout even if the order was set to bank transfer */
+  payOrder(id: string, online?: boolean): Promise<Order>;
   listOrders(filter: 'active' | 'past'): Promise<Order[]>;
   getOrder(id: string): Promise<Order>;
   getTracking(orderId: string): Promise<Tracking>;

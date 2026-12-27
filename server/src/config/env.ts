@@ -27,6 +27,10 @@ const schema = z.object({
   WHOP_WEBHOOK_SECRET: z.preprocess((value) => value === '' ? undefined : value, z.string().regex(/^ws_[A-Za-z0-9]+$/).optional()),
   WHOP_PRODUCT_ID: z.preprocess((value) => value === '' ? undefined : value, z.string().regex(/^prod_[A-Za-z0-9]+$/).optional()),
   WHOP_SANDBOX: z.enum(['true', 'false']).default('false'),
+  // Pay by bank transfer to Vendo's own account (staff confirm in the admin portal). All three, or none to switch it off.
+  BANK_TRANSFER_BANK_NAME: z.preprocess((value) => value === '' ? undefined : value, z.string().trim().min(2).max(60).optional()),
+  BANK_TRANSFER_ACCOUNT_NUMBER: z.preprocess((value) => value === '' ? undefined : value, z.string().regex(/^\d{10}$/, 'Use the 10-digit account number').optional()),
+  BANK_TRANSFER_ACCOUNT_NAME: z.preprocess((value) => value === '' ? undefined : value, z.string().trim().min(2).max(100).optional()),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
@@ -58,6 +62,8 @@ const schema = z.object({
 }).superRefine((env, ctx) => {
   if(env.SUPABASE_SERVICE_ROLE_KEY&&!env.SUPABASE_URL)ctx.addIssue({code:'custom',path:['SUPABASE_SERVICE_ROLE_KEY'],message:'Storage requires the Supabase URL.'});
   if(env.PAYMENT_PROVIDER==='whop'&&(!env.WHOP_API_KEY||!env.WHOP_ACCOUNT_ID||!env.WHOP_WEBHOOK_SECRET))ctx.addIssue({code:'custom',path:['PAYMENT_PROVIDER'],message:'Whop payments need WHOP_API_KEY, WHOP_ACCOUNT_ID and WHOP_WEBHOOK_SECRET.'});
+  {const bank=[env.BANK_TRANSFER_BANK_NAME,env.BANK_TRANSFER_ACCOUNT_NUMBER,env.BANK_TRANSFER_ACCOUNT_NAME].filter(Boolean).length;
+    if(bank>0&&bank<3)ctx.addIssue({code:'custom',path:['BANK_TRANSFER_ACCOUNT_NUMBER'],message:'Set BANK_TRANSFER_BANK_NAME, BANK_TRANSFER_ACCOUNT_NUMBER and BANK_TRANSFER_ACCOUNT_NAME together.'});}
   if(env.SAFEPAY_ENABLED==='true'&&!env.PAYSTACK_SECRET_KEY)ctx.addIssue({code:'custom',path:['SAFEPAY_ENABLED'],message:'Vendo Pay requires a configured Paystack key.'});
   if(env.PAYSTACK_TRANSFERS_ENABLED==='true'&&!env.PAYSTACK_SECRET_KEY)ctx.addIssue({code:'custom',path:['PAYSTACK_TRANSFERS_ENABLED'],message:'Transfers require a configured Paystack key.'});
   if(Boolean(env.BREVO_WHATSAPP_SENDER)!==Boolean(env.BREVO_WHATSAPP_TEMPLATE_ID)||(env.BREVO_WHATSAPP_SENDER&&!env.BREVO_API_KEY))ctx.addIssue({code:'custom',path:['BREVO_WHATSAPP_SENDER'],message:'Configure API key, sender and approved template together.'});

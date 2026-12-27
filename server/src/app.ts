@@ -65,10 +65,14 @@ import {registerMediaRoutes} from './modules/media/routes.js';
 import type {VendorRepository} from './modules/vendors/schema.js';
 import type {SafePayProvider,SafePayRepository} from './modules/safepay/schema.js';
 import {registerSafePayRoutes} from './modules/safepay/routes.js';
+import type {BankTransferRepository} from './modules/bank-transfers/schema.js';
+import {BankTransferService} from './modules/bank-transfers/service.js';
+import {registerBankTransferRoutes} from './modules/bank-transfers/routes.js';
 import {SafePayService} from './modules/safepay/service.js';
 import {registerVendorRoutes} from './modules/vendors/routes.js';
 export interface Dependencies {
   safepay?:SafePayRepository;
+  bankTransfers?:BankTransferRepository;
   safepaySetup?:SafePayRepository;
   safepayProvider?:SafePayProvider;
   /** private bucket for Vendo Pay photos */
@@ -198,6 +202,10 @@ export async function buildApp(env: Env, dependencies: Dependencies) {
   registerPaymentRoutes(app, dependencies.auth, profiles, dependencies.payments, new PaymentService(dependencies.payments, dependencies.paymentGateway));
   const safepay = dependencies.safepay && dependencies.safepayProvider ? new SafePayService(dependencies.safepay, dependencies.safepayProvider, { routing: dependencies.routing, storage: dependencies.safepayStorage, codeSecret: env.DISPATCH_DELIVERY_CODE_SECRET, photoRetentionDays: env.SAFEPAY_PHOTO_RETENTION_DAYS, transfers: dependencies.transferGateway }) : undefined;
   registerSafePayRoutes(app, dependencies.auth, profiles, env.SAFEPAY_ENABLED === 'true', dependencies.safepay, safepay, dependencies.safepay ?? dependencies.safepaySetup);
+  const bankAccount = env.BANK_TRANSFER_BANK_NAME && env.BANK_TRANSFER_ACCOUNT_NUMBER && env.BANK_TRANSFER_ACCOUNT_NAME
+    ? { bank_name: env.BANK_TRANSFER_BANK_NAME, account_number: env.BANK_TRANSFER_ACCOUNT_NUMBER, account_name: env.BANK_TRANSFER_ACCOUNT_NAME } : null;
+  registerBankTransferRoutes(app, dependencies.auth, profiles, dependencies.bankTransfers
+    ? new BankTransferService(dependencies.bankTransfers, dependencies.payments, env.SAFEPAY_ENABLED === 'true' ? dependencies.safepay : undefined, bankAccount) : undefined);
   await registerPaystackHook(app, env.PAYSTACK_SECRET_KEY, dependencies.payments,dependencies.finance,env.SAFEPAY_ENABLED === 'true' ? dependencies.safepay : undefined);
   await registerWhopHook(app, env.WHOP_WEBHOOK_SECRET, dependencies.whopStore, dependencies.payments, env.SAFEPAY_ENABLED === 'true' ? dependencies.safepay : undefined);
   await registerSmsHook(app, env.SEND_SMS_HOOK_SECRET, dependencies.sms, dependencies.deliveries, dependencies.limits);
