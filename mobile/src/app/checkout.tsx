@@ -3,6 +3,7 @@ import { ChevronRight, MapPin } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useBankAccount } from '@/api/bankTransfer';
 import { useCreateOrder, useQuote } from '@/api/queries';
 import type { PaymentMethod, Place, QuoteRequest } from '@/api/types';
 import { AddressSheet, paymentLabels, PaymentSheet, WhenPicker } from '@/components/sheets';
@@ -22,7 +23,10 @@ export default function CheckoutScreen() {
   const [dropoff, setDropoff] = useState<Place | null>(firstSaved ?? null);
   const [note, setNote] = useState(firstSaved?.note ?? '');
   const [scheduledFor, setScheduledFor] = useState<string | null>(null);
-  const [payment, setPayment] = useState<PaymentMethod>('wallet');
+  const bank = useBankAccount();
+  // bank transfer is the default whenever Vendo's account is set up; otherwise the wallet
+  const [picked, setPayment] = useState<PaymentMethod | null>(null);
+  const payment: PaymentMethod = picked ?? (bank.data ? 'transfer' : 'wallet');
   const [sheet, setSheet] = useState<'address' | 'payment' | null>(null);
   const createOrder = useCreateOrder();
 

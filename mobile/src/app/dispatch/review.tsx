@@ -2,6 +2,7 @@ import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
+import { useBankAccount } from '@/api/bankTransfer';
 import { useCreateOrder, useQuote } from '@/api/queries';
 import type { PaymentMethod } from '@/api/types';
 import { RouteMap } from '@/components/RouteMap';
@@ -18,7 +19,10 @@ export default function DispatchReviewScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const { draft, setDraft, resetForm } = useDispatchDraft();
-  const [payment, setPayment] = useState<PaymentMethod>('wallet');
+  const bank = useBankAccount();
+  // bank transfer is the default whenever Vendo's account is set up; otherwise the wallet
+  const [picked, setPayment] = useState<PaymentMethod | null>(null);
+  const payment: PaymentMethod = picked ?? (bank.data ? 'transfer' : 'wallet');
   const [paySheet, setPaySheet] = useState(false);
   const createOrder = useCreateOrder();
   const request = draft ? ({ type: 'dispatch', pickup: draft.pickup, dropoff: draft.dropoff, packageSize: draft.packageSize, packageNote: draft.packageNote, fragile: draft.fragile, receiver: draft.receiver } as const) : null;
