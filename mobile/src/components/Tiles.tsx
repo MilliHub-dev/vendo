@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { Bike, Clock, Plus, Star } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -5,14 +6,21 @@ import type { MenuItem, Vendor } from '@/api/types';
 import { formatNaira } from '@/lib/money';
 import { radius, shadows, spacing, useTheme } from '@/theme';
 
-import { Badge, Text, Thumb } from './ui';
+import { Badge, isCutOut, Text, Thumb } from './ui';
 
 /** Vendor card for the horizontal "Popular near you" row. */
 export function VendorTile({ vendor, onPress, width = 210 }: { vendor: Vendor; onPress: () => void; width?: number }) {
   const { colors } = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${vendor.name}, ${vendor.cuisine}`} onPress={onPress} style={({ pressed }) => [styles.tile, shadows.card, { width, backgroundColor: colors.surface }, pressed && { opacity: 0.9 }]}>
-      <Thumb uri={vendor.imageUrl} emoji={vendor.emoji} size={width} emojiSize={58} rounded={0} style={{ height: 112 }} />
+      {vendor.imageUrl && isCutOut(vendor.imageUrl) ? (
+        // a product cut-out: shown whole on a soft background rather than cropped
+        <View style={[styles.cutOut, { backgroundColor: colors.surfaceAlt }]}>
+          <Image source={{ uri: vendor.imageUrl }} style={{ width: '70%', height: 96 }} contentFit="contain" transition={150} accessible={false} />
+        </View>
+      ) : (
+        <Thumb uri={vendor.imageUrl} emoji={vendor.emoji} size={width} emojiSize={58} rounded={0} style={{ height: 112 }} />
+      )}
       {!vendor.isOpen && (
         <View style={styles.closed}>
           <Badge label="Closed" tone="muted" />
@@ -140,6 +148,7 @@ export function MenuRow({ item, disabled, onPress, onAdd }: { item: MenuItem; di
 }
 
 const styles = StyleSheet.create({
+  cutOut: { height: 112, alignItems: 'center', justifyContent: 'center' },
   tile: { borderRadius: radius.lg, overflow: 'hidden' },
   tileBody: { padding: spacing.md, gap: 3 },
   closed: { position: 'absolute', top: spacing.sm, left: spacing.sm },

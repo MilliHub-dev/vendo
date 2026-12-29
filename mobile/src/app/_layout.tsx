@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { ConfirmHost } from '@/components/ConfirmHost';
+import { ToastHost } from '@/components/ToastHost';
 import { PushHost } from '@/components/PushHost';
 import { useIsGuest, useIsSignedIn, useSessionReady } from '@/store/session';
 import { fonts, ThemeProvider, useTheme } from '@/theme';
@@ -31,6 +32,7 @@ export default function RootLayout() {
           <RootStack />
           <ConfirmHost />
           <PushHost />
+          <ToastHost />
           <AnimatedSplash />
         </ThemeProvider>
       </QueryClientProvider>
@@ -63,7 +65,9 @@ function RootStack() {
         <Stack.Protected guard={signedIn || guest}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="search" options={{ title: 'Search' }} />
-          <Stack.Screen name="vendor/[id]" options={{ headerShown: false }} />
+          <Stack.Screen name="vendor/[id]/index" options={{ headerShown: false }} />
+          <Stack.Screen name="vendor/[id]/item/[itemId]" options={{ headerShown: false }} />
+          <Stack.Screen name="browse/[kind]" options={{ headerShown: false }} />
           <Stack.Screen name="cart" options={{ title: 'My Cart' }} />
           <Stack.Screen name="settings/appearance" options={{ title: 'Appearance' }} />
         </Stack.Protected>

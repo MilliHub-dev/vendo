@@ -14,6 +14,8 @@ COPY --chown=node:node package.json ./
 COPY --chown=node:node certs ./certs
 # migrations ship with the image so `npm run db:migrate:prod` can run in the container
 COPY --chown=node:node supabase/migrations ./supabase/migrations
+# the product-photo cut-out model (IS-Net, Apache-2.0); pinned by checksum
+ADD --chown=node:node --checksum=sha256:60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx ./models/isnet-general-use.onnx
 USER node
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

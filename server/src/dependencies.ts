@@ -43,6 +43,7 @@ import {PostgresFinanceRepository} from './modules/finance/repository.js';
 import {createTransferGateway} from './integrations/transfers.js';
 import {createObjectStorage,unavailableStorage} from './integrations/storage.js';
 import {PostgresMediaRepository} from './modules/media/repository.js';
+import { cutOut, cutoutAvailable } from './integrations/cutout.js';
 import {PostgresVendorRepository} from './modules/vendors/repository.js';
 import {PostgresSafePayRepository} from './modules/safepay/repository.js';
 import {PostgresBankTransferRepository} from './modules/bank-transfers/repository.js';
@@ -75,7 +76,7 @@ export async function createDependencies(env: Env): Promise<Dependencies> {
   const gateway = checkoutGateway();
   return {
     vendors:pool?new PostgresVendorRepository(pool):{portal:unavailable,register:unavailable,applications:unavailable,review:unavailable,withdraw:unavailable,stores:unavailable,store:unavailable,update:unavailable,orders:unavailable,order:unavailable,summary:unavailable},
-    media:pool?new PostgresMediaRepository(pool,storage):{upload:unavailable,get:unavailable,download:unavailable},
+    media:pool?new PostgresMediaRepository(pool,storage,cutoutAvailable()?cutOut:undefined):{upload:unavailable,get:unavailable,download:unavailable},
     chat:pool?new PostgresChatRepository(pool):{list:unavailable,send:unavailable,read:unavailable},
     operations:pool?new PostgresOperationsRepository(pool,env.RIDER_DOCUMENT_SECRET,storage):{adminOrders:unavailable,adminOrder:unavailable,cities:unavailable,saveCity:unavailable,riders:unavailable,reassign:unavailable,cancel:unavailable,custody:unavailable,vendorOrders:unavailable,vendorMenu:unavailable,saveMenu:unavailable,vendorOpen:unavailable,documents:unavailable,upload:unavailable,document:unavailable,reviewDocument:unavailable,saveTier:unavailable,tiers:unavailable,membership:unavailable,saveBanner:unavailable,banners:unavailable,placements:unavailable,report:unavailable,audits:unavailable,health:unavailable,heartbeat:unavailable},
     finance:pool?new PostgresFinanceRepository(pool):{savePolicy:unavailable,attachPolicy:unavailable,settle:unavailable,account:unavailable,history:unavailable,bank:unavailable,saveBank:unavailable,withdraw:unavailable,withdrawals:unavailable,review:unavailable,claim:unavailable,pending:unavailable,apply:unavailable,uncertain:unavailable,enqueue:unavailable},

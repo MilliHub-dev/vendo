@@ -36,7 +36,7 @@ async function main() {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) throw new Error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY: the photos are stored in Supabase Storage.');
   const storage = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } }).storage;
   const pool = createPool(env);
-  const imageKeys = [...new Set(vendors.flatMap((v) => [v.cover, ...v.menu]))];
+  const imageKeys = [...new Set(vendors.flatMap((v) => [v.cover, ...v.menu.flatMap((k) => [products[k]!.image, ...(products[k]!.groups ?? []).flatMap((g) => g.choices.flatMap(([, , img]) => (img ? [img] : [])))])]))];
   const vendorIds = Object.keys(cities).flatMap((city) => vendors.map((v) => seedId(`vendor:${slug(city)}:${v.key}`)));
   console.info(`Database: ${new URL(env.DATABASE_URL!).host} · Storage: ${new URL(env.SUPABASE_URL).host}`);
 
@@ -57,7 +57,7 @@ async function main() {
         await client.query('COMMIT');
         console.info(`Removed ${stores.rowCount} vendors and ${items.rowCount} products.`);
       } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
-      const { error } = await storage.from(BUCKET).remove(imageKeys.map((k) => `${FOLDER}/${k}.jpg`));
+      const { error } = await storage.from(BUCKET).remove(imageKeys.map((k) => `${FOLDER}/${k}.webp`));
       console.info(error ? 'Photos could not be removed from Storage; delete the seed/ folder by hand.' : 'Removed the seeded photos.');
       console.info('Cities were left as they are.');
       return;
@@ -72,9 +72,9 @@ async function main() {
     } else if (!bucket.data.public) throw new Error(`The ${BUCKET} bucket exists but is private.`);
     const url: Record<string, string> = {};
     for (const key of imageKeys) {
-      const path = `${FOLDER}/${key}.jpg`;
-      const file = await readFile(new URL(`./seed/images/${key}.jpg`, import.meta.url));
-      const { error } = await storage.from(BUCKET).upload(path, file, { contentType: 'image/jpeg', upsert: true, cacheControl: '86400' });
+      const path = `${FOLDER}/${key}.webp`;
+      const file = await readFile(new URL(`./seed/images/${key}.webp`, import.meta.url));
+      const { error } = await storage.from(BUCKET).upload(path, file, { contentType: 'image/webp', upsert: true, cacheControl: '86400' });
       if (error) throw new Error(`Upload failed for ${key}: ${error.message}`);
       url[key] = storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
     }
@@ -117,12 +117,12 @@ async function main() {
           for (const key of v.menu) {
             const p = products[key]!;
             const itemId = seedId(`item:${id}:${key}`);
-            const groups = p.options ? [{ id: seedId(`group:${itemId}`), name: p.options.name, min: p.options.min, max: p.options.max,
-              options: p.options.choices.map(([name, naira]) => ({ id: seedId(`option:${itemId}:${name}`), name, price_kobo: naira * 100 })) }] : [];
+            const groups = (p.groups ?? []).map((g) => ({ id: seedId(`group:${itemId}:${g.name}`), name: g.name, min: g.min, max: g.max,
+              options: g.choices.map(([name, naira, img]) => ({ id: seedId(`option:${itemId}:${g.name}:${name}`), name, price_kobo: naira * 100, image_url: img ? url[img]! : null })) }));
             await client.query(`INSERT INTO public.menu_items (id, vendor_id, name, description, price_kobo, category, is_available, image_url, option_groups)
               VALUES ($1,$2,$3,$4,$5,$6,true,$7,$8)
               ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, description=EXCLUDED.description, price_kobo=EXCLUDED.price_kobo, category=EXCLUDED.category, image_url=EXCLUDED.image_url, option_groups=EXCLUDED.option_groups`,
-              [itemId, id, p.name, p.description, p.naira * 100, p.section, url[key], JSON.stringify(groups)]);
+              [itemId, id, p.name, p.description, p.naira * 100, p.section, url[p.image], JSON.stringify(groups)]);
             items++;
           }
         }

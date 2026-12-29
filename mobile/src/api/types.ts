@@ -79,7 +79,7 @@ export type Vendor = {
 };
 
 /** A choice the customer makes on an item, e.g. "Choose your protein" (pick `min`–`max` options). */
-export type OptionGroup = { id: string; name: string; min: number; max: number; options: { id: string; name: string; priceKobo: Kobo }[] };
+export type OptionGroup = { id: string; name: string; min: number; max: number; options: { id: string; name: string; priceKobo: Kobo; /** cut-out photo shown on the plate or in the trolley */ imageUrl?: string }[] };
 
 export type MenuItem = {
   id: string;

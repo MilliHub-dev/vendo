@@ -8,13 +8,18 @@ import { radius, spacing, useTheme, type ThemeColors } from '@/theme';
 import { Text } from './Text';
 
 /** A photo on a tinted tile. Without a photo it shows an emoji placeholder. */
+/** Cut-out product photos: the seeded samples, and vendor photos the server cut out (stored as WebP). */
+export const isCutOut = (uri: string) => /\/seed\/[^/]+\.webp($|\?)/.test(uri) || /\/image\/[^/]+\/[^/]+\.webp($|\?)/.test(uri);
+
 export function Thumb({ uri, emoji, size = 64, emojiSize, rounded = radius.md, style }: { uri?: string; emoji?: string; size?: number; /** defaults to half the tile */ emojiSize?: number; rounded?: number; style?: StyleProp<ViewStyle> }) {
+  // a product cut-out (transparent background) is shown whole; a photo fills the tile
+  const cutOut = !!uri && isCutOut(uri);
   const glyph = emojiSize ?? size * 0.5;
   const { colors } = useTheme();
   return (
     <View style={[{ width: size, height: size, borderRadius: rounded, backgroundColor: colors.surfaceAlt, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, style]}>
       {uri ? (
-        <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={uri} accessible={false} />
+        <Image source={{ uri }} style={cutOut ? [StyleSheet.absoluteFill, { margin: '6%' }] : StyleSheet.absoluteFill} contentFit={cutOut ? 'contain' : 'cover'} transition={150} recyclingKey={uri} accessible={false} />
       ) : (
         <Text style={{ fontSize: glyph, lineHeight: glyph * 1.25 }} maxFontSizeMultiplier={1}>
           {emoji ?? '🍽️'}

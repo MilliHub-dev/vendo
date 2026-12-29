@@ -30,7 +30,8 @@
     "db:backup": "node --import tsx --env-file-if-exists=.env scripts/backup.ts",
     "db:restore": "node --import tsx --env-file-if-exists=.env scripts/restore.ts",
     "storage:setup": "node --import tsx --env-file-if-exists=.env scripts/setup-storage.ts",
-    "db:seed-admin": "node --import tsx --env-file-if-exists=.env scripts/seed-admin.ts"
+    "db:seed-admin": "node --import tsx --env-file-if-exists=.env scripts/seed-admin.ts",
+    "models": "mkdir -p models && curl -fL -o models/isnet-general-use.onnx https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx"
   },
   "dependencies": {
     "@fastify/cors": "^11.3.0",
@@ -42,6 +43,7 @@
     "fastify": "^5.12.5",
     "fastify-type-provider-zod": "^7.0.0",
     "ioredis": "^6.0.0",
+    "onnxruntime-node": "1.20.1",
     "pg": "^8.23.1",
     "sharp": "^0.35.6",
     "standardwebhooks": "^1.1.1",

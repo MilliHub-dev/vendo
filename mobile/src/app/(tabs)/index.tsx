@@ -2,37 +2,26 @@ import { useRouter } from 'expo-router';
 import { Bell, ChevronDown, ChevronRight, Handshake, MapPin, Search, SlidersHorizontal } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 
-import { useMe, usePicks, useVendors } from '@/api/queries';
-import type { VendorCategory } from '@/api/types';
+import { useMe, useVendors } from '@/api/queries';
 import { CityPicker } from '@/components/CityPicker';
+import { KindArt, KindBackdrop } from '@/components/KindArt';
 import { PromoCarousel } from '@/components/PromoCarousel';
-import { ItemTile, VendorTile } from '@/components/Tiles';
+import { VendorTile } from '@/components/Tiles';
 import { IconButton, Screen, SectionHeader, Text } from '@/components/ui';
 import { useRequireAccount } from '@/lib/require-account';
-import { needsChoice, useAddToCart } from '@/lib/use-add-to-cart';
+import { shopKindOrder, shopKinds } from '@/lib/shop-kinds';
 import { useAddresses } from '@/store/addresses';
 import { useCity } from '@/store/city';
 import { useIsSignedIn } from '@/store/session';
 import { radius, shadows, spacing, useTheme } from '@/theme';
 
-const categories: { value: VendorCategory | undefined; label: string; emoji: string }[] = [
-  { value: undefined, label: 'All', emoji: '🍽️' },
-  { value: 'restaurant', label: 'Restaurants', emoji: '🍛' },
-  { value: 'fast_food', label: 'Fast food', emoji: '🍢' },
-  { value: 'drinks', label: 'Drinks', emoji: '🥤' },
-  { value: 'groceries', label: 'Groceries', emoji: '🛒' },
-  { value: 'pharmacy', label: 'Pharmacy', emoji: '💊' },
-];
-
 export default function HomeScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const me = useMe();
-  const [category, setCategory] = useState<VendorCategory | undefined>(undefined);
-  const vendors = useVendors(category);
-  const picks = usePicks();
-  const addToCart = useAddToCart();
+  const vendors = useVendors();
   const home = useAddresses((s) => s.addresses[0]);
   const loadAddresses = useAddresses((s) => s.load);
   const signedIn = useIsSignedIn();
@@ -104,28 +93,31 @@ export default function HomeScreen() {
 
       <PromoCarousel />
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hscroll}>
-        {categories.map((c) => {
-          const on = c.value === category;
+      <View style={[styles.pad, styles.grid]}>
+        {shopKindOrder.map((kind, i) => {
+          const k = shopKinds[kind];
           return (
-            <Pressable
-              key={c.label}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-              onPress={() => setCategory(c.value)}
-              style={[styles.cat, { backgroundColor: on ? colors.primary : colors.surface, borderColor: on ? colors.primary : colors.line }]}>
-              <View style={[styles.catIcon, { backgroundColor: on ? 'rgba(255,255,255,0.22)' : colors.surfaceAlt }]}>
-                <Text style={{ fontSize: 18, lineHeight: 24 }} maxFontSizeMultiplier={1}>
-                  {c.emoji}
-                </Text>
-              </View>
-              <Text variant="smallMedium" color={on ? 'onPrimary' : 'heading'}>
-                {c.label}
-              </Text>
-            </Pressable>
+            <Animated.View key={kind} entering={FadeInDown.delay(60 * i).springify().damping(18)} style={styles.cell}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${k.label}: ${k.blurb}`}
+                onPress={() => router.push({ pathname: '/browse/[kind]', params: { kind } })}
+                style={({ pressed }) => [styles.door, pressed && { transform: [{ scale: 0.97 }] }]}>
+                <KindBackdrop kind={kind} id={`door-${kind}`} />
+                <View>
+                  <Text variant="heading">{k.label}</Text>
+                  <Text variant="small" color="muted" numberOfLines={2}>
+                    {k.blurb}
+                  </Text>
+                </View>
+                <View style={styles.doorArt}>
+                  <KindArt kind={kind} size={k.image ? 92 : 72} />
+                </View>
+              </Pressable>
+            </Animated.View>
           );
         })}
-      </ScrollView>
+      </View>
 
       <View style={{ gap: spacing.md }}>
         <View style={styles.pad}>
@@ -139,7 +131,7 @@ export default function HomeScreen() {
           </Text>
         ) : vendors.data.length === 0 ? (
           <Text color="muted" style={styles.pad}>
-            No vendors in this category yet — more are joining soon.
+            No vendors in your city yet — more are joining soon.
           </Text>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hscroll}>
@@ -150,16 +142,6 @@ export default function HomeScreen() {
         )}
       </View>
 
-      <View style={{ gap: spacing.md }}>
-        <View style={styles.pad}>
-          <SectionHeader title="Picks for you" />
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hscroll}>
-          {picks.data?.map((item) => (
-            <ItemTile key={item.id} item={item} vendorName={item.vendorName} onPress={() => openVendor(item.vendorId)} onAdd={() => (needsChoice(item) ? openVendor(item.vendorId) : addToCart(item, item.vendorName))} />
-          ))}
-        </ScrollView>
-      </View>
       <CityPicker visible={choosingCity || mustChooseCity} required={mustChooseCity} onClose={() => setChoosingCity(false)} />
     </Screen>
   );
@@ -175,6 +157,10 @@ const styles = StyleSheet.create({
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52, paddingHorizontal: spacing.lg, borderRadius: radius.pill },
   hscroll: { paddingHorizontal: spacing.lg, gap: spacing.md, paddingBottom: spacing.sm },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  cell: { width: '47.5%', flexGrow: 1 },
+  door: { aspectRatio: 1, borderRadius: radius.xl, padding: spacing.lg, justifyContent: 'space-between', overflow: 'hidden' },
+  doorArt: { alignSelf: 'flex-end', marginRight: -10, marginBottom: -12 },
   cat: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: 6, paddingRight: spacing.lg, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1 },
   catIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
 });

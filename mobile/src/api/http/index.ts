@@ -16,7 +16,7 @@ import { saveTokens } from './tokens';
 type SMe = { id: string; phone: string | null; name: string | null; email: string | null; onboarding_step: 'name_required' | 'email_required' | 'phone_required' | 'complete' };
 type SCity = { id: string; name: string; is_active: boolean; is_open: boolean; service_area_configured: boolean };
 type SVendor = { id: string; name: string; category: VendorCategory; cuisine: string; city_id: string; address: string; location: { lat: number; lng: number }; is_open: boolean; image_url: string | null; prep_minutes: number; rating: number };
-type SOption = { id: string; name: string; price_kobo: number };
+type SOption = { id: string; name: string; price_kobo: number; image_url?: string | null };
 type SMenuItem = { id: string; vendor_id: string; name: string; description: string; price_kobo: number; category: string; is_available: boolean; image_url: string | null; option_groups: { id: string; name: string; min: number; max: number; options: SOption[] }[] };
 type SPoint = { lat: number; lng: number; address: string; note?: string | null; landmark?: string | null };
 type SQuote = {
@@ -50,7 +50,7 @@ const toVendor = (v: SVendor): Vendor => ({
 });
 const toMenuItem = (m: SMenuItem): MenuItem => ({
   id: m.id, vendorId: m.vendor_id, name: m.name, description: m.description, priceKobo: m.price_kobo, category: m.category, isAvailable: m.is_available, imageUrl: m.image_url ?? undefined,
-  optionGroups: m.option_groups.map((g) => ({ id: g.id, name: g.name, min: g.min, max: g.max, options: g.options.map((o) => ({ id: o.id, name: o.name, priceKobo: o.price_kobo })) })),
+  optionGroups: m.option_groups.map((g) => ({ id: g.id, name: g.name, min: g.min, max: g.max, options: g.options.map((o) => ({ id: o.id, name: o.name, priceKobo: o.price_kobo, imageUrl: o.image_url ?? undefined })) })),
 });
 const toQuote = (q: SQuote): Quote => ({
   id: q.id, distanceMeters: q.distance_m, etaMinutes: q.eta_minutes, subtotalKobo: q.subtotal_kobo ?? 0, deliveryFeeKobo: q.delivery_fee_kobo, discountKobo: q.discount_kobo, totalKobo: q.total_kobo,

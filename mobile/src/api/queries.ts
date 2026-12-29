@@ -1,5 +1,5 @@
 /** TanStack Query hooks — the way screens read and change server data. */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useCity } from '@/store/city';
 import { useIsSignedIn } from '@/store/session';
@@ -42,6 +42,19 @@ export function useSetCity() {
 export function useVendors(category?: VendorCategory) {
   const cityId = useCityId();
   return useQuery({ queryKey: keys.vendors(cityId, category), queryFn: () => api.listVendors({ category }), enabled: cityReady(cityId) });
+}
+/** Vendors in any of several categories (Food = restaurants + fast food), open ones first. */
+export function useVendorsIn(categories: VendorCategory[]) {
+  const cityId = useCityId();
+  return useQueries({
+    queries: categories.map((category) => ({ queryKey: keys.vendors(cityId, category), queryFn: () => api.listVendors({ category }), enabled: cityReady(cityId) })),
+    combine: (results) => ({
+      data: results.every((r) => r.data) ? results.flatMap((r) => r.data ?? []).sort((a, b) => Number(b.isOpen) - Number(a.isOpen) || b.rating - a.rating) : undefined,
+      isPending: results.some((r) => r.isPending),
+      isError: results.some((r) => r.isError),
+      refetch: () => Promise.all(results.map((r) => r.refetch())),
+    }),
+  });
 }
 export const useVendor = (id: string) => useQuery({ queryKey: keys.vendor(id), queryFn: () => api.getVendor(id) });
 export function usePicks() {

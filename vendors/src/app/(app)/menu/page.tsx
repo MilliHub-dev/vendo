@@ -159,7 +159,7 @@ function ItemModal({ existing, categories, onClose }: { existing?: MenuItem; cat
           </datalist>
         </div>
       </div>
-      <ImagePicker kind="menu_item" label="Photo" hint="A clear photo of the dish. JPEG, PNG or WebP." value={imageUrl} onChange={(url) => setImageUrl(url ?? undefined)} placeholder={<span aria-hidden>{emoji}</span>} />
+      <ImagePicker kind="menu_item" label="Photo" hint="A clear photo of the dish or product. We remove the background for you. JPEG, PNG or WebP." value={imageUrl} onChange={(url) => setImageUrl(url ?? undefined)} placeholder={<span aria-hidden>{emoji}</span>} />
       <label className="between note" style={{ cursor: "pointer" }}>
         <span>
           <span className="strong">Available</span>

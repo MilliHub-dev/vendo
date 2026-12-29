@@ -1,4 +1,4 @@
-export { Badge, Chip, IconButton, OptionRow, Row, SectionHeader, Segmented, Stepper, Thumb } from './Bits';
+export { Badge, Chip, IconButton, OptionRow, Row, SectionHeader, Segmented, Stepper, Thumb, isCutOut } from './Bits';
 export { Button } from './Button';
 export { Card } from './Card';
 export { EmptyState } from './EmptyState';
