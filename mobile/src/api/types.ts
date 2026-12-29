@@ -198,6 +198,6 @@ export type AppNotification = { id: string; title: string; body: string; created
 
 export type QuoteRequest =
   | { type: 'food'; vendorId: string; items: { menuItemId: string; quantity: number; optionIds?: string[]; note?: string }[]; dropoff: Place; promoCode?: string }
-  | { type: 'dispatch'; pickup: Place; dropoff: Place; packageSize: PackageSize; packageNote?: string; fragile?: boolean; receiver?: { name: string; phone: string } };
+  | { type: 'dispatch'; pickup: Place; dropoff: Place; packageSize: PackageSize; packageNote?: string; fragile?: boolean; receiver?: { name: string; phone: string }; promoCode?: string };
 
 export type CreateOrderRequest = QuoteRequest & { paymentMethod: PaymentMethod; scheduledFor?: string };

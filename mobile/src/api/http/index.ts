@@ -75,7 +75,7 @@ const quoteBody = (body: QuoteRequest) =>
         type: 'dispatch', city_id: cityId(), pickup: point(body.pickup), dropoff: point(body.dropoff),
         // the Send form states the size limits and the prohibited-items rule before the customer books
         package: { size: body.packageSize, description: body.packageNote?.trim() || 'Package', fragile: !!body.fragile, fits_size: true, prohibited_items_acknowledged: true },
-        receiver: body.receiver,
+        receiver: body.receiver, ...(body.promoCode ? { promo_code: body.promoCode } : {}),
       };
 
 async function getMe(): Promise<{ me: SMe; user: User }> {

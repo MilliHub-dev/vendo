@@ -3,16 +3,22 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { useCheckPromo } from '@/api/queries';
+import type { Promo } from '@/api/types';
 import { useCart } from '@/store/cart';
 import { fonts, radius, spacing, useTheme } from '@/theme';
 
 import { Text } from './ui';
 
-/** Promo code field for the cart — after the reference: input with an "Apply now" pill. */
-export function PromoCode() {
+/**
+ * Promo code field with an "Apply now" pill. On its own it uses the food cart's code;
+ * the Send review screen passes its own `promo` and `onChange`.
+ */
+export function PromoCode({ promo: own, onChange, note = 'The discount shows at checkout.' }: { promo?: Promo | null; onChange?: (promo: Promo | null) => void; note?: string } = {}) {
   const { colors } = useTheme();
-  const promo = useCart((s) => s.promo);
-  const setPromo = useCart((s) => s.setPromo);
+  const cartPromo = useCart((s) => s.promo);
+  const setCartPromo = useCart((s) => s.setPromo);
+  const promo = onChange ? (own ?? null) : cartPromo;
+  const setPromo = onChange ?? setCartPromo;
   const check = useCheckPromo();
   const [code, setCode] = useState('');
 
@@ -25,7 +31,7 @@ export function PromoCode() {
             {promo.code} applied
           </Text>
           <Text variant="small" color="muted">
-            {promo.description}. The discount shows at checkout.
+            {promo.description}. {note}
           </Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={`Remove promo code ${promo.code}`} onPress={() => setPromo(null)} hitSlop={10} style={[styles.remove, { backgroundColor: colors.surface }]}>
@@ -62,7 +68,7 @@ export function PromoCode() {
           autoCorrect={false}
           returnKeyType="done"
           onSubmitEditing={apply}
-          maxLength={20}
+          maxLength={32}
           maxFontSizeMultiplier={1.4}
           style={[styles.input, { color: colors.text }]}
         />

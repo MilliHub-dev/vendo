@@ -4,7 +4,8 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { useBankAccount } from '@/api/bankTransfer';
 import { useCreateOrder, useQuote } from '@/api/queries';
-import type { PaymentMethod } from '@/api/types';
+import type { PaymentMethod, Promo } from '@/api/types';
+import { PromoCode } from '@/components/PromoCode';
 import { RouteMap } from '@/components/RouteMap';
 import { paymentLabels, PaymentSheet } from '@/components/sheets';
 import { Button, Card, Row, Screen, Text } from '@/components/ui';
@@ -24,8 +25,9 @@ export default function DispatchReviewScreen() {
   const [picked, setPayment] = useState<PaymentMethod | null>(null);
   const payment: PaymentMethod = picked ?? (bank.data ? 'transfer' : 'wallet');
   const [paySheet, setPaySheet] = useState(false);
+  const [promo, setPromo] = useState<Promo | null>(null);
   const createOrder = useCreateOrder();
-  const request = draft ? ({ type: 'dispatch', pickup: draft.pickup, dropoff: draft.dropoff, packageSize: draft.packageSize, packageNote: draft.packageNote, fragile: draft.fragile, receiver: draft.receiver } as const) : null;
+  const request = draft ? ({ type: 'dispatch', pickup: draft.pickup, dropoff: draft.dropoff, packageSize: draft.packageSize, packageNote: draft.packageNote, fragile: draft.fragile, receiver: draft.receiver, promoCode: promo?.code } as const) : null;
   const quote = useQuote(request);
 
   if (!draft) return createOrder.isSuccess ? null : <Redirect href="/send" />;
@@ -70,12 +72,17 @@ export default function DispatchReviewScreen() {
         <Row label="When" value={draft.scheduledFor ? formatDateTime(draft.scheduledFor) : 'Now'} />
       </Card>
 
+      <PromoCode promo={promo} onChange={setPromo} note="The discount shows in the price below." />
+
       <Text variant="heading">Price</Text>
       <Card>
         {quote.isPending ? (
           <ActivityIndicator color={colors.primary} />
         ) : quote.isError ? (
-          <Text color="danger">{quote.error.message}</Text>
+          <>
+            <Text color="danger">{quote.error.message}</Text>
+            {promo ? <Button title={`Remove promo code ${promo.code}`} variant="secondary" onPress={() => setPromo(null)} /> : null}
+          </>
         ) : (
           <>
             <Row label="Distance" value={formatDistance(quote.data.distanceMeters)} />
