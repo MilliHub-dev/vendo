@@ -142,7 +142,7 @@ test('Operations: private documents/chat, vendor scope, custody, growth, settlem
     assert.equal((await finance.account(users.staff.id, 'vendor', vendor.id)).available_kobo, 225000);
     assert.equal(Number((await db.query<{
         platform_kobo: string;
-    }>('SELECT platform_kobo FROM vendo_internal.settlements WHERE order_id=$1', [order.id])).rows[0]!.platform_kobo), 46500);
+    }>('SELECT platform_kobo FROM vendo_internal.settlements WHERE order_id=$1', [order.id])).rows[0]!.platform_kobo), 67800); // commission, delivery margin and the service fee
     await assert.rejects(() => finance.account(bob.id, 'rider', users.r2.id), /not found/);
     await assert.rejects(() => finance.attachPolicy(users.admin.id, order.id, policy.id), /Settled/);
     const service = new FinanceService(finance, gateway, true);
@@ -228,7 +228,7 @@ test('Operations: private documents/chat, vendor scope, custody, growth, settlem
     assert.equal(surged.surge_bps, 20000);
     const report = await operations.report(users.admin.id, { from: new Date(Date.now() - 86400000).toISOString(), to: new Date(Date.now() + 60000).toISOString(), city_id: city });
     assert.equal(report[0]!.paid_orders, 1);
-    assert.equal(report[0]!.paid_kobo, 295000);
+    assert.equal(report[0]!.paid_kobo, 316300); // includes the service fee
     await operations.heartbeat('matching', true, 20);
     assert.equal((await operations.health(users.admin.id)).workers[0]!.kind, 'matching');
     assert.ok((await operations.audits(users.admin.id, 100, 0)).length > 0);

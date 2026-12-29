@@ -103,7 +103,8 @@ test('Food Court database and API: catalog, options, quotes, checkout retries, p
   await profiles.setEmail(bob.id, 'bob@example.com');
   const firstQuote = await quote();
   assert.equal(firstQuote.delivery_fee_kobo, 45000);
-  assert.equal(firstQuote.total_kobo, 745000);
+  assert.equal(firstQuote.service_fee_kobo, 59500); // 8.5% of the ₦7,000 items
+  assert.equal(firstQuote.total_kobo, 804500);
   const checkout = (quoteId: string, key: string, user = 'alice', method = 'card') => app.inject({ method: 'POST', url: '/v1/orders', headers: { authorization: `Bearer ${user}`, 'idempotency-key': key }, payload: { quote_id: quoteId, payment_method: method } });
   assert.equal((await checkout(firstQuote.id, 'foreign_key', 'bob')).statusCode, 409);
   const createdOrder = await checkout(firstQuote.id, 'checkout_001');

@@ -94,7 +94,7 @@ test('Customer extras API/SQL: authoritative promos, referrals, support, legal v
     await extras.savePromo(admin.id, another);
     const fixed = (await quote('food', 'alice', 'FIXED')).json();
     assert.equal(fixed.discount_kobo, 250000);
-    assert.equal(fixed.total_kobo, 45000);
+    assert.equal(fixed.total_kobo, 66300); // includes the 8.5% service fee on the items
     assert.equal((await quote('dispatch', 'alice', 'FIXED')).statusCode, 409);
     // Net quote amount controls wallet checkout; no provider or client amount is involved.
     await db.query('INSERT INTO public.wallets(customer_id,balance_kobo) VALUES ($1,1000000)', [alice.id]);

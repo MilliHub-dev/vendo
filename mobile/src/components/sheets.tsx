@@ -126,7 +126,7 @@ function PaymentSheetOpen({ value, totalKobo, onClose, onChange }: PaymentSheetP
         {bank.data ? (
           <OptionRow
             title="Bank transfer to Vendo"
-            subtitle={`Send it to Vendo’s ${bank.data.bankName} account; we confirm it, usually within 30 minutes`}
+            subtitle={`Send it to Vendo’s ${bank.data.bankName} account; we confirm it, usually within 5 minutes`}
             selected={choice === 'transfer'}
             onPress={() => setChoice('transfer')}
             left={icon(Building2)}

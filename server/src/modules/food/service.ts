@@ -3,7 +3,7 @@ import { isSimplePolygon } from '../../lib/geo.js';
 import { ApiError } from '../../lib/errors.js';
 import type { Identity } from '../auth/schema.js';
 import { requireCompleteProfile, type ProfileService } from '../users/service.js';
-import { vendorHoursOpen, priceCart, deliveryFee, insidePolygon, cityOpen } from './pricing.js';
+import { vendorHoursOpen, priceCart, deliveryFee, serviceFee, insidePolygon, cityOpen } from './pricing.js';
 import { pointSchema, quoteSnapshotSchema, type Cart, type FoodRepository, type QuoteInput, type Routing, type VendorSearch } from './schema.js';
 
 export class FoodService {
@@ -34,10 +34,10 @@ export class FoodService {
     // Validate price configuration before making a paid routing request.
     deliveryFee(city, 0);
     const route = await this.routing.route(details.vendor.location, input.dropoff);
-    const fee = deliveryFee(city, route.distance_m);
+    const fee = deliveryFee(city, route.distance_m), service = serviceFee(cart.subtotal_kobo);
     const snapshot = quoteSnapshotSchema.safeParse({ ...cart, city_id: city.id, vendor_name: details.vendor.name,
       pickup: { ...details.vendor.location, address: details.vendor.address }, dropoff: input.dropoff, distance_m: route.distance_m,
-      eta_minutes: details.vendor.prep_minutes + Math.max(1, Math.ceil(route.duration_s / 60)), delivery_fee_kobo: fee, surge_bps:city.surge_bps??10000, discount_kobo: 0, total_kobo: cart.subtotal_kobo + fee });
+      eta_minutes: details.vendor.prep_minutes + Math.max(1, Math.ceil(route.duration_s / 60)), delivery_fee_kobo: fee, service_fee_kobo: service, surge_bps:city.surge_bps??10000, discount_kobo: 0, total_kobo: cart.subtotal_kobo + fee + service });
     if (!snapshot.success) throw new ApiError(400, 'AMOUNT_TOO_LARGE', 'The order amount or route is outside supported limits.');
     return this.repository.saveQuote(identity.id, snapshot.data, city.pricing_version, input.promo_code);
   }

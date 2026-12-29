@@ -120,6 +120,8 @@ export type Order = {
   receiver?: { name: string; phone: string };
   subtotalKobo: Kobo;
   deliveryFeeKobo: Kobo;
+  /** Vendo's service fee on food orders (8.5% of the items) */
+  serviceFeeKobo?: Kobo;
   discountKobo: Kobo;
   totalKobo: Kobo;
   paymentMethod: PaymentMethod;
@@ -147,6 +149,8 @@ export type Quote = {
   etaMinutes: number;
   subtotalKobo: Kobo;
   deliveryFeeKobo: Kobo;
+  /** Vendo's service fee on food orders (8.5% of the items) */
+  serviceFeeKobo?: Kobo;
   discountKobo: Kobo;
   totalKobo: Kobo;
 };

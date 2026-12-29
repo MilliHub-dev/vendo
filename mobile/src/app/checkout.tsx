@@ -79,6 +79,7 @@ export default function CheckoutScreen() {
         <View style={[styles.rule, { backgroundColor: colors.line }]} />
         <Row label="Items subtotal" value={quote.data ? formatNaira(quote.data.subtotalKobo) : '—'} />
         <Row label="Delivery fee (bike)" value={quote.data ? formatNaira(quote.data.deliveryFeeKobo) : '—'} />
+        {quote.data?.serviceFeeKobo ? <Row label="Service fee (8.5%)" value={formatNaira(quote.data.serviceFeeKobo)} /> : null}
         {quote.data?.discountKobo ? <Row label={quote.data.discountLabel ?? 'Discount'} value={`− ${formatNaira(quote.data.discountKobo)}`} /> : null}
         <View style={[styles.rule, { backgroundColor: colors.line }]} />
         <Row label="Total" value={quote.data ? formatNaira(quote.data.totalKobo) : '—'} strong />

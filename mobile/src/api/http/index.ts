@@ -23,7 +23,7 @@ type SQuote = {
   id?: string; type?: 'dispatch'; vendor_id?: string; vendor_name?: string; pickup: SPoint; dropoff: SPoint;
   items?: { menu_item_id: string; name: string; quantity: number; unit_price_kobo: number; options: SOption[]; note: string | null }[];
   package?: { size: 'document' | 'small' | 'large'; description: string }; receiver?: { name: string; phone: string };
-  subtotal_kobo?: number; distance_m: number; eta_minutes: number; delivery_fee_kobo: number; discount_kobo: number; promo?: { code: string } | null; total_kobo: number;
+  subtotal_kobo?: number; distance_m: number; eta_minutes: number; delivery_fee_kobo: number; service_fee_kobo?: number; discount_kobo: number; promo?: { code: string } | null; total_kobo: number;
 };
 type SOrder = { id: string; code: string; type: 'food' | 'dispatch'; status: OrderStatus; payment_status: 'unpaid' | 'paid'; payment_method: 'wallet' | 'card' | 'transfer' | 'ussd'; quote: SQuote; created_at: string; scheduled_at: string | null };
 type STracking = { status: OrderStatus; rider: { id: string; name: string; plate_number: string | null; phone: string | null } | null; location: { lat: number; lng: number; heading: number | null } | null; eta: { distance_m: number; duration_s: number } | null };
@@ -53,7 +53,7 @@ const toMenuItem = (m: SMenuItem): MenuItem => ({
   optionGroups: m.option_groups.map((g) => ({ id: g.id, name: g.name, min: g.min, max: g.max, options: g.options.map((o) => ({ id: o.id, name: o.name, priceKobo: o.price_kobo, imageUrl: o.image_url ?? undefined })) })),
 });
 const toQuote = (q: SQuote): Quote => ({
-  id: q.id, distanceMeters: q.distance_m, etaMinutes: q.eta_minutes, subtotalKobo: q.subtotal_kobo ?? 0, deliveryFeeKobo: q.delivery_fee_kobo, discountKobo: q.discount_kobo, totalKobo: q.total_kobo,
+  id: q.id, distanceMeters: q.distance_m, etaMinutes: q.eta_minutes, subtotalKobo: q.subtotal_kobo ?? 0, deliveryFeeKobo: q.delivery_fee_kobo, serviceFeeKobo: q.service_fee_kobo ?? 0, discountKobo: q.discount_kobo, totalKobo: q.total_kobo,
   discountLabel: q.discount_kobo > 0 ? (q.promo ? `Promo ${q.promo.code}` : 'Discount') : undefined,
 });
 function toOrder(o: SOrder): Order {
@@ -64,7 +64,7 @@ function toOrder(o: SOrder): Order {
     vendor: q.vendor_id ? { id: q.vendor_id, name: q.vendor_name ?? 'Vendor' } : undefined,
     items: (q.items ?? []).map((i) => ({ menuItemId: i.menu_item_id, name: i.name, unitPriceKobo: i.unit_price_kobo, quantity: i.quantity, note: i.note || undefined, options: i.options.map((x) => x.name).join(', ') || undefined })),
     packageSize: q.package?.size, packageNote: q.package?.description, receiver: q.receiver,
-    subtotalKobo: q.subtotal_kobo ?? 0, deliveryFeeKobo: q.delivery_fee_kobo, discountKobo: q.discount_kobo, totalKobo: q.total_kobo,
+    subtotalKobo: q.subtotal_kobo ?? 0, deliveryFeeKobo: q.delivery_fee_kobo, serviceFeeKobo: q.service_fee_kobo ?? 0, discountKobo: q.discount_kobo, totalKobo: q.total_kobo,
     paymentMethod: o.payment_method === 'ussd' ? 'transfer' : o.payment_method, isPaid: o.payment_status === 'paid',
   };
 }

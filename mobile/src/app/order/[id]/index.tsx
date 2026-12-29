@@ -99,6 +99,7 @@ export default function OrderDetailScreen() {
       <Card>
         {order.type === 'food' ? <Row label="Items subtotal" value={formatNaira(order.subtotalKobo)} /> : null}
         <Row label="Delivery fee" value={formatNaira(order.deliveryFeeKobo)} />
+        {order.serviceFeeKobo ? <Row label="Service fee (8.5%)" value={formatNaira(order.serviceFeeKobo)} /> : null}
         {order.discountKobo ? <Row label="Discount" value={`− ${formatNaira(order.discountKobo)}`} /> : null}
         <View style={[styles.rule, { backgroundColor: colors.line }]} />
         <Row label="Total" value={formatNaira(order.totalKobo)} strong />

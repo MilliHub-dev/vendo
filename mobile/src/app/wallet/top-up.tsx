@@ -68,7 +68,7 @@ export default function TopUpScreen() {
       {topUp.isError ? <Text color="danger">{topUp.error.message}</Text> : null}
       <Text variant="small" color="subtle" center>
         {byTransfer
-          ? `You’ll send it to Vendo’s ${bank.data!.bankName} account. Your wallet is topped up once we see the money, usually within 30 minutes.`
+          ? `You’ll send it to Vendo’s ${bank.data!.bankName} account. Your wallet is topped up once we see the money, usually within 5 minutes.`
           : 'You’ll pay by card, bank transfer or OPay on Whop’s secure checkout.'}
       </Text>
     </Screen>

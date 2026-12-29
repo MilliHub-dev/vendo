@@ -25,6 +25,12 @@ export function priceCart(cart: Cart, menu: MenuItem[]): PricedCart {
   return { vendor_id: cart.vendor_id, items, subtotal_kobo: subtotal };
 }
 
+/** Vendo's service fee on food orders: 8.5% of the items subtotal, rounded up to the next whole naira. */
+export const SERVICE_FEE_BPS = 850;
+export function serviceFee(subtotalKobo: number): number {
+  return Math.ceil(subtotalKobo * SERVICE_FEE_BPS / 1_000_000) * 100;
+}
+
 export function deliveryFee(city: Pick<CityPricing, 'base_fare_kobo' | 'per_km_rate_kobo' | 'minimum_delivery_fee_kobo'> & {surge_bps?:number}, distance: number): number {
   if (city.base_fare_kobo === null || city.per_km_rate_kobo === null) throw new ApiError(503, 'PRICING_NOT_CONFIGURED', 'Delivery pricing is not configured for this city.');
   const amount = BigInt(city.base_fare_kobo) + (BigInt(city.per_km_rate_kobo) * BigInt(distance) + 999n) / 1000n;

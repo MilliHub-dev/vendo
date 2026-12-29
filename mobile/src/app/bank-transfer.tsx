@@ -90,7 +90,7 @@ function TransferDetails({ transfer: t, onRestart, restarting }: { transfer: Ban
         <Badge label="Checking" tone="warning" />
         <Text variant="title">Vendo is checking for your transfer</Text>
         <Text color="muted">
-          We confirm transfers by hand when the money shows in our account, usually within 5 to 30 minutes, sometimes longer at night. This screen updates by itself, and we’ll notify you.
+          We confirm transfers by hand when the money shows in our account, usually within 5 minutes, sometimes longer at night. This screen updates by itself, and we’ll notify you.
         </Text>
         <Card style={styles.card}>
           <Line label="Amount" value={formatNaira(t.amountKobo)} />
