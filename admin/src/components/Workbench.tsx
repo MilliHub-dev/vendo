@@ -12,7 +12,8 @@ import { formatValue, labelOf, textOf } from "@/lib/format";
 
 import { Button, Confirm, Empty, Input, Modal, Spinner, Switch } from "./ui";
 
-export type Field = { key: string; label: string; type?: "text" | "number" | "boolean" | "select" | "json" | "cities" | "datetime-local" | "money"; options?: string[]; nullable?: boolean; optional?: boolean; min?: number; max?: number; minLength?: number; maxLength?: number; value?: unknown; hint?: string };
+export type Field = { key: string; label: string; type?: "text" | "number" | "boolean" | "select" | "json" | "cities" | "datetime-local" | "money" | "rider"; options?: string[]; nullable?: boolean; optional?: boolean; min?: number; max?: number; minLength?: number; maxLength?: number; value?: unknown; hint?: string };
+type RiderOption = { id: string; name: string; city_id: string; approval: string; online: boolean; vehicle_type: string; plate_number: string; captured_at: string | null };
 export type Action = { label: string; path: string | ((row: Row) => string); method?: string; fields?: Field[]; initial?: (row: Row) => Row; transform?: (value: Row, row: Row) => Row; show?: (row: Row) => boolean; detail?: string; danger?: boolean };
 export type Dataset = { label: string; resource?: string; path?: string; columns: string[]; actions?: Action[]; create?: Action; id?: string; /** reshapes each row before it is shown, e.g. to lift settings out of a nested object */ map?: (row: Row) => Row };
 
@@ -99,8 +100,33 @@ export function EditForm({ action, row = {}, onClose }: { action: Action; row?: 
     onError: () => setConfirming(false),
   });
 
+  // riders for a "rider" field: approved riders in the order's city, online first
+  const riderCity = String((row.quote as Row | undefined)?.city_id ?? row.city_id ?? "");
+  const riders = useQuery({
+    queryKey: ["admin-riders", riderCity],
+    queryFn: () => request<RiderOption[]>(`/v1/admin/riders?limit=50${riderCity ? `&city_id=${riderCity}` : ""}`),
+    enabled: fields.some((f) => f.type === "rider"),
+  });
+
   const control = (f: Field) => {
     const required = !f.optional && !f.nullable;
+    if (f.type === "rider") {
+      const options = (riders.data ?? []).filter((r) => r.approval === "approved").sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
+      return (
+        <label key={f.key} className="field field--wide">
+          <span>{f.label}</span>
+          <select className="select" required={required} value={String(values[f.key] ?? "")} onChange={(e) => set(f.key, e.target.value)} disabled={riders.isPending}>
+            <option value="">{riders.isPending ? "Loading riders…" : options.length ? "Choose a rider…" : "No approved riders in this city"}</option>
+            {options.map((r) => (
+              <option key={r.id} value={r.id} disabled={!r.online || r.id === row.assigned_rider_id}>
+                {r.name} · {r.vehicle_type} {r.plate_number} · {r.id === row.assigned_rider_id ? "has this order now" : r.online ? (r.captured_at ? `online, seen ${new Date(r.captured_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "online") : "offline"}
+              </option>
+            ))}
+          </select>
+          {riders.isError ? <span className="field__error">{riders.error.message}</span> : <span className="field__hint">Only online riders can be chosen. The server also checks they are free and near the pickup.</span>}
+        </label>
+      );
+    }
     const label = f.key === "city_id" ? f.label.replace(/ ID\b.*/, "") : f.label;
     if (f.type === "cities")
       return (

@@ -14,7 +14,7 @@ const storeFields:Field[]=[...vendorFields.slice(0,6),field('cuisine','Cuisine',
 const storeTransform=(v:Row)=>{const {lat,lng,...rest}=v;return {...rest,location:{lat,lng}};};
 const storeInitial=(r:Row)=>({...r,lat:r.latitude,lng:r.longitude,...(r.location as Row??{})});
 export function OrdersPage(){return <Workbench datasets={[{label:'Orders',path:'/v1/admin/orders',columns:['code','type','status','payment_status','payment_method','refund_status','created_at'],actions:[
- {label:'Reassign rider',path:idPath('reassign'),fields:[field('rider_id','Eligible rider profile ID'),reason],show:r=>['awaiting_vendor','searching_rider','rider_assigned'].includes(String(r.status))},
+ {label:'Reassign rider',path:idPath('reassign'),fields:[field('rider_id','Rider','rider'),reason],show:r=>['awaiting_vendor','searching_rider','rider_assigned'].includes(String(r.status))},
  {label:'Cancel order',path:idPath('cancel'),fields:[reason],danger:true,show:r=>!['picked_up','on_the_way','delivered','cancelled','disputed'].includes(String(r.status)),detail:'Paid cancellations create a refund request. External refunds require provider reconciliation.'},
  {label:'Resolve dispute',path:idPath('dispute/resolve'),fields:[field('resolution','Resolution (at least 10 characters)')],show:r=>r.status==='disputed'},
  {label:'Resolve custody',path:idPath('custody-resolution'),fields:[field('outcome','Outcome','select',{options:['delivered','cancelled']}),field('reason','Evidence and reason (at least 20 characters)'),field('custody_confirmed','Physical custody has been confirmed','boolean')],danger:true,show:r=>['picked_up','on_the_way','disputed'].includes(String(r.status))}
